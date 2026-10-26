@@ -19,9 +19,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Cellpose-SAM segmentation from Lane et al. 2026 (cloud-scaled-cell-phenotyping),
-# pinned to the published commit. Its "worker" extra brings arcadia-microscopy-tools
-# with cellpose and torch.
+# Cellpose-SAM segmentation from Kraemer and Lane 2026 (https://doi.org/10.57844/arcadia-tb5a-ft98,
+# cloud-scaled-cell-phenotyping), pinned to the published commit. Its "worker" extra
+# brings arcadia-microscopy-tools with cellpose and torch.
 segmentation = [
     "notebook-pub-contents[worker] @ git+https://github.com/Arcadia-Science/cloud-scaled-cell-phenotyping@773f268",
 ]

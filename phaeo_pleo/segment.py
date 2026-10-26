@@ -1,7 +1,7 @@
 """Cellpose-SAM segmentation of the brightfield fields, using the published Arcadia pipeline.
 
-The segmentation itself comes from Lane et al. 2026, "Scaling single-cell phenotyping with
-Cellpose and cloud GPU compute" (https://doi.org/10.57844/arcadia-tb5a-ft98), code at
+The segmentation itself comes from Kraemer and Lane 2026, "Scaling single-cell phenotyping
+with Cellpose and cloud GPU compute" (https://doi.org/10.57844/arcadia-tb5a-ft98), code at
 https://github.com/Arcadia-Science/cloud-scaled-cell-phenotyping. That package's
 ``analysis.segment`` module provides the configuration, the difference-of-Gaussians
 bandpass, and the outline overlay; ``arcadia_microscopy_tools`` provides the
@@ -62,7 +62,7 @@ class Segmentation:
 
 
 def segment_plane(plane: np.ndarray, config=None) -> Segmentation:
-    """Run the Lane et al. preprocessing and Cellpose-SAM on one grayscale plane.
+    """Run the Kraemer and Lane preprocessing and Cellpose-SAM on one grayscale plane.
 
     Mirrors ``analysis.segment.segment_nd2``: optional difference-of-Gaussians bandpass,
     percentile contrast stretch, Cellpose-SAM, and removal of border-touching masks.
