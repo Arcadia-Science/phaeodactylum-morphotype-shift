@@ -1,0 +1,41 @@
+"""Segment the nine brightfield fields with Cellpose-SAM (Lane et al. 2026 pipeline).
+
+Writes one label TIFF and one outline overlay per field to results/masks/. Runs on the
+local CPU or Apple-silicon GPU; nine 2304 x 2304 fields take a few minutes.
+
+    python scripts/02_segment_cells.py            # Lane et al. defaults (DoG bandpass on)
+    python scripts/02_segment_cells.py --no-dog   # skip the bandpass
+"""
+
+import argparse
+
+import tifffile
+from analysis.segment import SegmentConfig
+from PIL import Image
+
+from phaeo_pleo.config import FIELDS, RAW, RESULTS
+from phaeo_pleo.segment import load_first_brightfield_plane, segment_plane
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--no-dog", action="store_true", help="skip the DoG bandpass")
+    parser.add_argument("--gpu", action="store_true", help="use a CUDA/MPS device if present")
+    args = parser.parse_args()
+
+    config = SegmentConfig(use_gpu=args.gpu)
+    if args.no_dog:
+        config.dog_sigma_low = config.dog_sigma_high = None
+    out = RESULTS / "masks"
+    out.mkdir(parents=True, exist_ok=True)
+    print(f"Cellpose-SAM config: {config.to_dict()}")
+    for names in FIELDS.values():
+        for name in names:
+            result = segment_plane(load_first_brightfield_plane(RAW / f"{name}.nd2"), config)
+            tifffile.imwrite(out / f"{name}.tif", result.mask, compression="zlib")
+            Image.fromarray(result.overlay).save(out / f"{name}_overlay.jpg", quality=85)
+            print(f"{name}: {int(result.mask.max())} masks")
+
+
+if __name__ == "__main__":
+    main()
