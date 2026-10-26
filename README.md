@@ -13,7 +13,7 @@ mamba env create -n phaeo-pleo --file envs/dev.yml
 conda activate phaeo-pleo
 ```
 
-Re-running the Cellpose segmentation also needs the worker extra from [cloud-scaled-cell-phenotyping](https://github.com/Arcadia-Science/cloud-scaled-cell-phenotyping), pinned in `pyproject.toml`:
+Re-running the Cellpose segmentation also needs the worker extra from [cloud-scaled-cell-phenotyping](https://github.com/Arcadia-Science/cloud-scaled-cell-phenotyping) (Kraemer and Lane 2026, ["Scaling single-cell phenotyping with Cellpose and cloud GPU compute"](https://doi.org/10.57844/arcadia-tb5a-ft98); software DOI [10.5281/zenodo.23547346](https://doi.org/10.5281/zenodo.23547346)), pinned in `pyproject.toml`:
 
 ```bash
 pip install -e ".[segmentation]"
