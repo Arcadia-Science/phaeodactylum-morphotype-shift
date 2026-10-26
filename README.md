@@ -1,87 +1,55 @@
-# TODO: Replace with the name of the repo
+# 2026-phaeo-pleo
 
 [![run with conda](https://img.shields.io/badge/run%20with-conda-3EB049?labelColor=000000&logo=anaconda)](https://docs.conda.io/projects/miniconda/en/latest/)
 
-Note: Analysis repo names should be prefixed with the year (ie `2024-noveltree-analysis`)
+Analysis for the observation on *Phaeodactylum tricornutum* CCAP 1055/18 grown on F/2 and on F/2 with 0.5% proteose peptone and 0.1% yeast extract. The cells were imaged on 7 May 2024.
 
-## Purpose
+## Installation
 
-TODO: Briefly describe the core analyses performed in the repository and the motivation behind them.
+After installing [miniconda](https://docs.conda.io/projects/miniconda/en/latest/) and [mamba](https://mamba.readthedocs.io/en/latest/), create the environment from this directory:
 
-## Installation and Setup
-
-This repository uses conda to manage software environments and installations. You can find operating system-specific instructions for installing miniconda [here](https://docs.conda.io/projects/miniconda/en/latest/). After installing conda and [mamba](https://mamba.readthedocs.io/en/latest/), run the following command to create the pipeline run environment.
-
-```{bash}
-TODO: Replace <NAME> with the name of your environment
-mamba env create -n <NAME> --file envs/dev.yml
-conda activate <NAME>
+```bash
+mamba env create -n phaeo-pleo --file envs/dev.yml
+conda activate phaeo-pleo
 ```
 
-<details><summary>Developer Notes (click to expand/collapse)</summary>
+Re-running the Cellpose segmentation also needs the worker extra from [cloud-scaled-cell-phenotyping](https://github.com/Arcadia-Science/cloud-scaled-cell-phenotyping), pinned in `pyproject.toml`:
 
-1. Install your pre-commit hooks:
-
-    ```{bash}
-    pre-commit install
-    ```
-
-    This installs the pre-commit hooks defined in your config (`./.pre-commit-config.yaml`).
-
-2. Export your conda environment before sharing:
-
-    As your project develops, the number of dependencies in your environment may increase. Whenever you install new dependencies (using either `pip install` or `mamba install`), you should update the environment file using the following command.
-
-    ```{bash}
-    conda env export --no-builds > envs/dev.yml
-    ```
-
-    `--no-builds` removes build specification from the exported packages to increase portability between different platforms.
-</details>
+```bash
+pip install -e ".[segmentation]"
+```
 
 ## Data
 
-TODO: Add details about the description of input / output data and links to Zenodo depositions, if applicable.
+The raw ND2 files are not in this repository. They are at `s3://<bucket>/<session-prefix>`. `scripts/01_download_data.py` copies the fields used here, and the original Cellpose masks from `s3://<bucket>/<results-prefix>`, into `data/raw/` and `data/original_masks/`. Those two directories are gitignored.
 
-## Overview
+The tables the figures were drawn from are committed:
 
-### Description of the folder structure
+- `data/chlorophyll_per_cell_original.csv` holds one row per segmented cell from the Cy5 snapshots used for Figure 2. There are 131 cells on F/2 and 79 on the supplemented medium, four fields each.
+- `data/shape/cell_clusters.csv`, `cell_outlines.npz`, and `cluster_crops.npy` are the 436 cells, their outlines, and the example masks used for Figure 3. They come from the Cellpose masks on S3 after the width, area, and thickness filters described in the methods.
+- `data/hand_counts.csv` is the per-field hand tally of oval, fusiform, and triradiate cells on the same nine brightfield fields.
+- `data/three_armed_review.csv` is the cell-by-cell visual check of three-armed cells on those masks.
 
-### Methods
+## Figures
 
-TODO: Include a brief, step-wise overview of analyses performed.
+From the repository root:
 
-> Example:
->
-> 1.  Download scripts using `download.ipynb`.
-> 2.  Preprocess using `./preprocessing.sh -a data/`
-> 3.  Run Snakemake pipeline `snakemake --snakefile Snakefile`
-> 4.  Generate figures using `pub/make_figures.ipynb`.
+```bash
+python scripts/06_chlorophyll_per_cell.py
+python scripts/04_plot_fig3_shape_clusters.py
+python scripts/05_hand_counts.py
+```
 
-### Compute Specifications
+Figure 2 divides each cell's mean Cy5 intensity by the median of the F/2 cells, so that median sits at 1. Each cell is a point. A short line marks the median of one field. The printed *p* value is a two-sided Mann–Whitney U test on the cells. Levene's test rejects equal variance for these two samples.
 
-TODO: Describe what compute resources were used to run the analysis. For example, you could list the operating system, number of cores, RAM, and storage space.
+Figure 3 draws the shape clustering. Panel B keeps every cell as a faint point and draws that cell's own Cellpose outline as the marker where the outlines fit without overlapping.
+
+`scripts/05_hand_counts.py` pools the hand tally and reports a chi-square test. That test treats every cell as independent.
+
+## Re-running the segmentation
+
+`scripts/02_segment_cells.py` segments the nine brightfield fields with the Cellpose-SAM settings from cloud-scaled-cell-phenotyping and writes label images under `results/masks/`. `scripts/03_cluster_morphotypes.py` filters those masks and clusters the remaining cells. `results/` is gitignored. The figure script reads `data/shape/`, which is the clustering in the publication.
 
 ## Contributing
 
 See how we recognize [feedback and contributions to our code](https://github.com/Arcadia-Science/arcadia-software-handbook/blob/main/guides-and-standards/guide--credit-for-contributions.md).
-
----
-## For Developers
-
-This section contains information for developers who are working off of this template. Please adjust or edit this section as appropriate when you're ready to share your repo.
-
-### GitHub templates
-This template uses GitHub templates to provide checklists when making new pull requests. These templates are stored in the [.github/](./.github/) directory.
-
-### VSCode
-This template includes recommendations to VSCode users for extensions, particularly the `ruff` linter. These recommendations are stored in `.vscode/extensions.json`. When you open the repository in VSCode, you should see a prompt to install the recommended extensions.
-
-### `.gitignore`
-This template uses a `.gitignore` file to prevent certain files from being committed to the repository.
-
-### `pyproject.toml`
-`pyproject.toml` is a configuration file to specify your project's metadata and to set the behavior of other tools such as linters, type checkers etc. You can learn more [here](https://packaging.python.org/en/latest/guides/writing-pyproject-toml/)
-
-### Linting
-This template automates linting and formatting using GitHub Actions and the `ruff` linter. When you push changes to your repository, GitHub will automatically run the linter and report any errors, blocking merges until they are resolved.

@@ -1,11 +1,37 @@
 [project]
-name = "TODO: Tool name"
-description = "TODO: Tool description"
+name = "phaeo-pleo"
+description = "Analysis for the Phaeodactylum tricornutum organic-supplement observation"
 version = "0.0.0"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
+dependencies = [
+    "arcadia-pycolor>=0.6.5",
+    "matplotlib>=3.8",
+    "nd2>=0.10.3",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pillow>=10",
+    "scikit-image>=0.24",
+    "scikit-learn>=1.5",
+    "scipy>=1.13",
+    "tifffile>=2024.1",
+]
 
+[project.optional-dependencies]
+# Cellpose-SAM segmentation from Lane et al. 2026 (cloud-scaled-cell-phenotyping),
+# pinned to the published commit. Its "worker" extra brings arcadia-microscopy-tools
+# with cellpose and torch.
+segmentation = [
+    "notebook-pub-contents[worker] @ git+https://github.com/Arcadia-Science/cloud-scaled-cell-phenotyping@773f268",
+]
+
+[build-system]
+requires = ["setuptools", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["phaeo_pleo"]
 
 [tool.ruff]
 # The directories to consider when resolving first- vs. third-party imports

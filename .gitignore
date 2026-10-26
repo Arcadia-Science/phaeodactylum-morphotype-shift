@@ -82,3 +82,6 @@ venv/
 # Nextflow related folders and files
 .nextflow*
 work/
+data/raw
+data/original_masks/
+results/

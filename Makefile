@@ -10,3 +10,24 @@ format:
 .PHONY: pre-commit
 pre-commit:
 	pre-commit run --all-files
+
+.PHONY: data
+data:
+	python scripts/01_download_data.py
+
+.PHONY: segment
+segment:
+	python scripts/02_segment_cells.py
+
+.PHONY: analysis
+analysis:
+	python scripts/03_cluster_morphotypes.py
+	python scripts/05_hand_counts.py
+
+.PHONY: figures
+figures:
+	python scripts/04_plot_fig3_shape_clusters.py
+	python scripts/06_chlorophyll_per_cell.py
+
+.PHONY: all
+all: data segment analysis figures

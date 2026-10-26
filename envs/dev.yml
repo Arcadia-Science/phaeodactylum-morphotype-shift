@@ -1,10 +1,22 @@
+name: phaeo-pleo
 channels:
   - conda-forge
-  - bioconda
   - defaults
 dependencies:
-  - jupyter=1.0.0
-  - pip=23.2.1
+  - python=3.12
+  - pip
   - pre-commit=3.5.0
-  - python=3.12.0
   - ruff=0.4.8
+  - jupyter
+  - awscli
+  - pip:
+      - arcadia-pycolor>=0.6.5
+      - matplotlib>=3.8
+      - nd2>=0.10.3
+      - numpy>=1.26
+      - pandas>=2.2
+      - pillow>=10
+      - scikit-image>=0.24
+      - scikit-learn>=1.5
+      - scipy>=1.13
+      - tifffile>=2024.1
