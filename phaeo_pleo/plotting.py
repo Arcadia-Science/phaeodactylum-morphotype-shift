@@ -24,3 +24,13 @@ def save_untemplated(path: Path) -> None:
     if fixer is not None:
         fixer(str(svg))
     plt.close()
+    _flatten(path)
+
+
+def _flatten(png: Path) -> None:
+    from PIL import Image
+
+    image = Image.open(png).convert("RGBA")
+    flat = Image.new("RGB", image.size, (255, 255, 255))
+    flat.paste(image, mask=image.split()[-1])
+    flat.save(png, dpi=(300, 300))

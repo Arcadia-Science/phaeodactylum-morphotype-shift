@@ -1,10 +1,16 @@
-"""Figure 3: shape clusters, with every Cellpose mask drawn as its own marker.
+"""Figure 3: cell shape, with every Cellpose mask drawn as its own marker.
 
-(A) example masks per cluster at a common scale; (B) solidity against aspect ratio for
-every clustered cell, with each cell's own outline used as the scatter marker where it
-fits without overlapping another; (C) cluster proportions by medium; (D) the hand count
-of the same fields on the same axes.
+Triradiate is a three-armed cell in the brightfield. Oval-like and fusiform-like
+are the cluster names for the other cells. Twelve masks that cover two or more
+cells, or no cell, are left out.
+
+(A) example masks at a common scale; (B) solidity against aspect ratio, with each
+cell's own outline as the marker where it fits; (C) these shape counts by medium;
+(D) the hand count of the same fields.
 """
+
+import os
+from pathlib import Path
 
 import arcadia_pycolor as apc
 import matplotlib.colors as mcolors
@@ -15,14 +21,18 @@ from matplotlib.lines import Line2D
 from matplotlib.offsetbox import AnnotationBbox, DrawingArea
 from matplotlib.patches import Polygon
 
-from phaeo_pleo.config import DATA, FIGURES, MEDIA, MORPHOTYPES, PIXEL_SIZE_UM
+from phaeo_pleo.config import DATA, FIGURES, MEDIA, PIXEL_SIZE_UM
+from phaeo_pleo.labels import SHAPES, assign_shape
 from phaeo_pleo.plotting import save_untemplated, setup_style
 
-MORPH_COLORS = {
+HAND_SHAPES = SHAPES
+SHAPE_COLORS = {
     "oval-like": apc.seaweed,
     "fusiform-like": apc.aegean,
-    "triradiate-like": apc.amber,
+    "triradiate": apc.amber,
 }
+TILE = 160
+PER_ROW = 8
 # Each outline is drawn this many points across its long axis, whatever the cell's size;
 # area is excluded from the clustering and must not come back through the drawing.
 SILHOUETTE_SIZE_PT = 27.0
@@ -66,7 +76,7 @@ def draw_mask_markers(ax, cells: pd.DataFrame, outlines) -> int:
             Polygon(
                 shapes[i] * size + size / 2,
                 closed=True,
-                facecolor=str(MORPH_COLORS[cell.morphotype]),
+                facecolor=str(SHAPE_COLORS[cell["shape"]]),
                 edgecolor="none",
             )
         )
@@ -83,26 +93,64 @@ def draw_mask_markers(ax, cells: pd.DataFrame, outlines) -> int:
     return len(kept)
 
 
+def example_sheet(cells: pd.DataFrame, mask_dir: Path) -> np.ndarray:
+    """Tile real mask crops, one row per shape, at the camera-pixel scale."""
+    crops: dict[str, list] = {name: [] for name in SHAPES}
+    for file, block in cells.groupby("file"):
+        mask = np.load(mask_dir / f"{file}.npy")
+        for cell in block.itertuples():
+            ys, xs = np.nonzero(mask == int(cell.cell_id))
+            if len(ys) == 0:
+                continue
+            crop = mask[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1] == int(cell.cell_id)
+            if max(crop.shape) > TILE:
+                continue
+            crops[cell.shape].append(crop)
+    sheet = np.zeros((len(SHAPES) * TILE, PER_ROW * TILE))
+    rng = np.random.default_rng(3)
+    for row, name in enumerate(SHAPES):
+        pool = crops[name]
+        if not pool:
+            continue
+        picks = rng.choice(len(pool), min(PER_ROW, len(pool)), replace=False)
+        for column, pick in enumerate(picks):
+            crop = pool[int(pick)]
+            top = row * TILE + (TILE - crop.shape[0]) // 2
+            left = column * TILE + (TILE - crop.shape[1]) // 2
+            sheet[top : top + crop.shape[0], left : left + crop.shape[1]] = crop
+    return sheet
+
+
 def main() -> None:
     setup_style()
     # These three files are the clustering that the figure in the pub was drawn from.
     # scripts/03_cluster_morphotypes.py can write a fresh set under results/ after a
     # new segmentation; this script draws the published set.
-    cells = pd.read_csv(DATA / "shape" / "cell_clusters.csv").rename(
-        columns={"primary_aspect_ratio": "aspect_ratio", "primary_solidity": "solidity"}
+    cells = assign_shape(
+        pd.read_csv(DATA / "shape" / "cell_clusters.csv").rename(
+            columns={"primary_aspect_ratio": "aspect_ratio", "primary_solidity": "solidity"}
+        )
     )
-    sheet = np.load(DATA / "shape" / "cluster_crops.npy")
+    print(f"left out {(cells['shape'] == 'excluded').sum()} masks that are not one cell")
+    cells = cells[cells["shape"] != "excluded"].copy()
+    sheet_path = DATA / "shape" / "cluster_crops.npy"
+    mask_dir = Path(os.environ.get("PHAEO_MASKS", ""))
+    if mask_dir.is_dir():
+        sheet = example_sheet(cells, mask_dir)
+        np.save(sheet_path, sheet)
+    else:
+        sheet = np.load(sheet_path)
     outlines = np.load(DATA / "shape" / "cell_outlines.npz")
     hand = (
         pd.read_csv(DATA / "hand_counts.csv")
         .groupby("medium")[["oval", "fusiform", "triradiate"]]
         .sum()
     )
-    hand.columns = list(MORPHOTYPES)
+    hand.columns = list(HAND_SHAPES)
     tick_labels = ["F/2", "F/2 + peptone\n+ yeast extract"]
 
     width, row_height = apc.mpl.get_figure_dimensions("full_wide")
-    heights = [0.78, 1.32, 0.90]
+    heights = [0.85, 1.32, 0.95]
     fig = plt.figure(figsize=(width, row_height * sum(heights)), layout="constrained")
     grid = fig.add_gridspec(3, 6, height_ratios=heights)
     gallery = fig.add_subplot(grid[0, :])
@@ -110,15 +158,13 @@ def main() -> None:
     clustered = fig.add_subplot(grid[2, 1:3])
     counted = fig.add_subplot(grid[2, 3:5])
 
-    # (A) example masks, one band per cluster, tinted in the cluster color.
+    # (A) example masks at one camera scale, one row per shape.
     pad, bands = 6, []
-    for band_rows, name in zip(
-        np.array_split(sheet, len(MORPHOTYPES), axis=0), MORPHOTYPES, strict=True
-    ):
+    for band_rows, name in zip(np.array_split(sheet, len(SHAPES), axis=0), SHAPES, strict=True):
         filled = np.nonzero(band_rows.any(axis=1))[0]
         band = band_rows[max(0, filled[0] - pad) : filled[-1] + pad]
         tinted = np.ones(band.shape + (3,))
-        tinted[band > 0] = mcolors.to_rgb(str(MORPH_COLORS[name]))
+        tinted[band > 0] = mcolors.to_rgb(str(SHAPE_COLORS[name]))
         bands.append(tinted)
     rgb = np.concatenate(bands, axis=0)
     columns = np.nonzero((rgb < 1).any(axis=(0, 2)))[0]
@@ -132,27 +178,27 @@ def main() -> None:
     gallery.plot([span - bar, span], [height + margin * 0.4] * 2, color=str(apc.charcoal), lw=3)
     gallery.text(span - bar / 2, height + margin * 0.52, "10 \u03bcm", ha="center", va="top")
     edges = np.cumsum([0] + [b.shape[0] for b in bands])
-    for i, name in enumerate(MORPHOTYPES):
+    for i, name in enumerate(SHAPES):
         gallery.text(
             -span * 0.008,
             (edges[i] + edges[i + 1]) / 2,
             name,
             va="center",
             ha="right",
-            color=str(MORPH_COLORS[name]),
+            color=str(SHAPE_COLORS[name]),
         )
 
     # (B) every cell as a faint dot, then its own mask outline as the marker on top.
     handles = []
-    for name in MORPHOTYPES:
-        block = cells[cells.morphotype == name]
+    for name in SHAPES:
+        block = cells[cells["shape"] == name]
         scatter.scatter(
             block.aspect_ratio,
             block.solidity,
             s=14,
             alpha=0.3,
             linewidths=0,
-            color=str(MORPH_COLORS[name]),
+            color=str(SHAPE_COLORS[name]),
         )
         handles.append(
             Line2D(
@@ -162,7 +208,7 @@ def main() -> None:
                 ls="none",
                 ms=7,
                 mew=0,
-                color=str(MORPH_COLORS[name]),
+                color=str(SHAPE_COLORS[name]),
                 label=name,
             )
         )
@@ -173,22 +219,27 @@ def main() -> None:
     apc.mpl.style_plot(scatter, monospaced_axes="both")
     apc.mpl.style_legend(scatter.legend(handles=handles, loc="lower right"))
 
-    # (C, D) cluster and hand-count proportions by medium.
-    counts = pd.crosstab(cells.medium, cells.morphotype)
-    width_bar = 0.24
-    for ax, table, title in ((clustered, counts, "Clustered"), (counted, hand, "Hand count")):
+    # (C, D) segmented shapes and the hand count.
+    counts = pd.crosstab(cells.medium, cells["shape"]).reindex(columns=list(SHAPES), fill_value=0)
+    panels = (
+        (clustered, counts, list(SHAPES), "Segmented"),
+        (counted, hand, list(HAND_SHAPES), "Hand count"),
+    )
+    for ax, table, names, title in panels:
         totals = table.sum(axis=1)
-        for offset, name in zip((-width_bar, 0, width_bar), MORPHOTYPES, strict=True):
+        width_bar = 0.18 if len(names) == 4 else 0.24
+        offsets = (np.arange(len(names)) - (len(names) - 1) / 2) * width_bar
+        for offset, name in zip(offsets, names, strict=True):
             values = [100 * table.loc[m, name] / totals[m] for m in MEDIA]
             x = np.arange(len(MEDIA)) + offset
-            ax.bar(x, values, width=width_bar, color=str(MORPH_COLORS[name]))
+            ax.bar(x, values, width=width_bar, color=str(SHAPE_COLORS[name]))
             for xi, value, medium in zip(x, values, MEDIA, strict=True):
-                ax.text(xi, value + 2, f"{table.loc[medium, name]}", ha="center", va="bottom")
+                ax.text(xi, value + 2, f"{int(table.loc[medium, name])}", ha="center", va="bottom")
         ax.set_xticks(range(len(MEDIA)))
         ax.set_xticklabels(tick_labels)
         ax.set_ylabel("Cells (%)")
-        ax.set_ylim(0, 108)
-        ax.set_title(f"{title}, {totals[MEDIA[0]]} and {totals[MEDIA[1]]} cells")
+        ax.set_ylim(0, 118)
+        ax.set_title(f"{title}, {int(totals[MEDIA[0]])} and {int(totals[MEDIA[1]])} cells")
         apc.mpl.style_plot(ax, monospaced_axes="y", categorical_axes="x")
 
     letters = (
