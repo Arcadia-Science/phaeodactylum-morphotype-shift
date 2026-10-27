@@ -28,6 +28,7 @@ analysis:
 figures:
 	python scripts/04_plot_fig3_shape_clusters.py
 	python scripts/06_chlorophyll_per_cell.py
+	python scripts/07_plot_feature_comparisons.py
 
 .PHONY: all
 all: data segment analysis figures

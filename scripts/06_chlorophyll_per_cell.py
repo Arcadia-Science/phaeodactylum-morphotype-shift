@@ -1,152 +1,153 @@
-"""Figure 2: chlorophyll fluorescence per cell, with the field-level test.
+"""Figure 2: chloroplast brightness by cell shape, plus all shapes pooled.
 
-Segmentation (port of DiatomChlorInt.ipynb, as run for the pub): the Cy5 plane of each
-snapshot is contrast-equalized (CLAHE, clip 0.03), background-subtracted with a white
-top-hat (disk radius 15), thresholded with Otsu's method, cleaned of objects and holes
-under 20 pixels, and labeled. Objects 5-15 um in equivalent diameter are kept, and the
-mean Cy5 intensity of each object is read from the raw plane.
+The chloroplast mask is the Figure 2 threshold on the Cy5 plane (CLAHE clip 0.03,
+white top-hat with a 15-pixel disk, Otsu threshold, objects and holes under 20
+pixels removed, equivalent diameter 5-15 um). The cell shape comes from the
+brightfield (Mono) plane of the same two-channel ND2 file, segmented with
+Cellpose-SAM (comprehensive_cellpose_analysis_v3 on Modal), filtered by the
+same width/area/thickness cuts as Figure 3, and assigned to triradiate when
+n_arms == 3 or to the nearer k-means centroid (oval-like or fusiform-like) on
+the seven standardized shape descriptors.
 
-    python scripts/06_chlorophyll_per_cell.py              # plot the values used in the pub
-    python scripts/06_chlorophyll_per_cell.py --resegment  # re-run segmentation from ND2s
-
-Values are normalized to the median cell grown on F/2. The p-value on the figure is the
-two-sided Mann-Whitney U test on the cells. Levene's test rejects equal variance, so the
-figure does not report a t-test. Short horizontal lines mark the median of each field.
+Each chloroplast is paired with the brightfield cell that contains most of its
+pixels, requiring at least half of the chloroplast to lie inside that cell.
+Brightness is the mean of the raw Cy5 pixels inside the chloroplast mask,
+normalized to the median of all paired F/2 chloroplasts. Because all fields in
+a medium come from one culture in one well (biological N = 1), p-values on the
+plot are two-sided Mann-Whitney U tests across the chloroplasts in each panel.
 """
 
-import argparse
 from pathlib import Path
 
 import arcadia_pycolor as apc
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.lines import Line2D
 from scipy.stats import gaussian_kde, levene, mannwhitneyu
-from skimage import exposure, filters, measure, morphology
 
-from phaeo_pleo.config import CY5_FIELDS, DATA, FIGURES, MEDIA, PIXEL_SIZE_UM, RAW, RESULTS
+from phaeo_pleo.config import DATA, FIGURES, MEDIA
+from phaeo_pleo.labels import SHAPES
 from phaeo_pleo.plotting import save_untemplated, setup_style
 
-MIN_DIAMETER_UM, MAX_DIAMETER_UM = 5, 15
 COLORS = {MEDIA[0]: apc.aegean, MEDIA[1]: apc.amber}
+TABLE_DATA = DATA / "chlorophyll_chloroplast_by_shape.csv"
+OUT_PNG = FIGURES / "fig2_chlorophyll_by_shape.png"
+LEGACY_PNG = FIGURES / "fig_chlorophyll_by_shape_chloroplast.png"
 
 
-def cy5_plane(path: Path) -> np.ndarray:
-    import nd2
-
-    with nd2.ND2File(str(path)) as handle:
-        names = [c.channel.name for c in handle.metadata.channels]
-        return handle.asarray()[names.index("Cy5 BP")]
+def _format_p(p: float) -> str:
+    if p < 0.001:
+        return "$p$ < 0.001"
+    return f"$p$ = {p:.3f}"
 
 
-def segment_cy5(image: np.ndarray) -> pd.DataFrame:
-    equalized = exposure.equalize_adapthist(image, clip_limit=0.03)
-    background_free = morphology.white_tophat(equalized, morphology.disk(15))
-    binary = background_free > filters.threshold_otsu(background_free)
-    binary = morphology.remove_small_objects(binary, min_size=20)
-    binary = morphology.remove_small_holes(binary, area_threshold=20)
-    labels = measure.label(binary)
-    lo = (MIN_DIAMETER_UM / PIXEL_SIZE_UM) ** 2 * np.pi / 4
-    hi = (MAX_DIAMETER_UM / PIXEL_SIZE_UM) ** 2 * np.pi / 4
-    rows = [
-        {
-            "label": p.label,
-            "area_um2": p.area * PIXEL_SIZE_UM**2,
-            "mean_intensity": p.intensity_mean,
-        }
-        for p in measure.regionprops(labels, intensity_image=image)
-        if lo <= p.area <= hi
-    ]
-    return pd.DataFrame(rows)
+def plot(objects: pd.DataFrame) -> None:
+    setup_style()
+    width, height = apc.mpl.get_figure_dimensions("full_wide")
+    panels = [*SHAPES, "all morphotypes"]
+    fig, axes = plt.subplots(
+        1,
+        len(panels),
+        figsize=(width * 1.18, height * 1.15),
+        sharey=True,
+        layout="constrained",
+    )
+    fig.get_layout_engine().set(rect=(0.02, 0.02, 0.98, 0.98))
+    rng = np.random.default_rng(2)
+    reference = objects.loc[objects.medium == MEDIA[0], "cy5_mean"].median()
+    objects = objects.copy()
+    objects["relative"] = objects.cy5_mean / reference
+
+    ymax = float(objects["relative"].max()) * 1.18
+    for ax, shape in zip(axes, panels, strict=True):
+        block = objects if shape == "all morphotypes" else objects[objects["shape"] == shape]
+        groups = []
+        for x, medium in enumerate(MEDIA):
+            values = block.loc[block.medium == medium, "relative"].to_numpy()
+            groups.append(values)
+            if len(values) < 2:
+                continue
+            color = str(COLORS[medium])
+            kde = gaussian_kde(values)
+            ys = np.linspace(values.min(), values.max(), 200)
+            scale = 0.32 / max(float(kde(ys).max()), 1e-9)
+            widths = kde(ys) * scale
+            ax.fill_betweenx(
+                ys, x - widths, x + widths, color=color, alpha=0.22, lw=1, edgecolor=color
+            )
+            jitter = rng.uniform(-1, 1, len(values)) * kde(values) * scale * 0.85
+            ax.scatter(x + jitter, values, s=10, color=color, alpha=0.72, linewidths=0, zorder=3)
+            q1, median, q3 = np.percentile(values, [25, 50, 75])
+            ax.vlines(x, q1, q3, color=str(apc.charcoal), lw=2.4, zorder=4)
+            ax.scatter([x], [median], s=24, color="white", edgecolors=str(apc.charcoal), zorder=5)
+        ax.axhline(1.0, color="0.78", ls="--", lw=0.8, zorder=0)
+        u_stat = mannwhitneyu(groups[0], groups[1])
+        lev = levene(groups[0], groups[1])
+        print(
+            f"{shape:16s}: F/2 n={len(groups[0]):2d} (med {np.median(groups[0]):.2f}), "
+            f"supp n={len(groups[1]):2d} (med {np.median(groups[1]):.2f}), "
+            f"U={u_stat.statistic:.0f}, p={u_stat.pvalue:.3g}, Levene p={lev.pvalue:.3g}"
+        )
+        top = float(np.max(np.concatenate(groups)))
+        bar_y = top + 0.06
+        ax.plot([0, 0, 1, 1], [bar_y - 0.03, bar_y, bar_y, bar_y - 0.03], color="black", lw=0.8)
+        ax.text(
+            0.5,
+            bar_y + 0.015,
+            _format_p(u_stat.pvalue),
+            ha="center",
+            va="bottom",
+            fontsize=8.5,
+        )
+        counts = [len(groups[0]), len(groups[1])]
+        ax.set_title(shape)
+        ax.set_xticks([0, 1])
+        ax.set_xticklabels(
+            [f"F/2\nn = {counts[0]}", f"F/2 + peptone\n+ yeast extract\nn = {counts[1]}"]
+        )
+        ax.set_xlim(-0.65, 1.65)
+        ax.set_ylim(0.35, max(ymax, bar_y + 0.16))
+        apc.mpl.style_plot(ax, monospaced_axes="y", categorical_axes="x")
+
+    axes[0].set_ylabel("Chloroplast Cy5 intensity\n(relative to the F/2 median)")
+    fig.legend(
+        handles=[
+            Line2D(
+                [0],
+                [0],
+                marker="o",
+                color="none",
+                markerfacecolor=str(COLORS[m]),
+                markersize=6,
+                label=m,
+            )
+            for m in MEDIA
+        ],
+        frameon=False,
+        loc="outside lower center",
+        ncol=2,
+    )
+    save_untemplated(OUT_PNG)
+    save_untemplated_copy(OUT_PNG, LEGACY_PNG)
+    print("wrote", OUT_PNG, "and", LEGACY_PNG)
 
 
-def resegment() -> pd.DataFrame:
-    frames = []
-    for medium, names in CY5_FIELDS.items():
-        for name in names:
-            frame = segment_cy5(cy5_plane(RAW / f"{name}.nd2"))
-            frame.insert(0, "medium", medium)
-            frame.insert(0, "file", name)
-            frames.append(frame)
-    cells = pd.concat(frames, ignore_index=True)
-    RESULTS.mkdir(exist_ok=True)
-    cells.to_csv(RESULTS / "chlorophyll_per_cell.csv", index=False)
-    return cells
+def save_untemplated_copy(src_png: Path, dst_png: Path) -> None:
+    import shutil
 
-
-def published() -> pd.DataFrame:
-    cells = pd.read_csv(DATA / "chlorophyll_per_cell_original.csv")
-    cells["file"] = cells.file.str.replace("-1.tif", "", regex=False)
-    cells["medium"] = np.where(cells.file.str.contains("Peptone"), MEDIA[1], MEDIA[0])
-    return cells
+    shutil.copy2(src_png, dst_png)
+    if src_png.with_suffix(".svg").exists():
+        shutil.copy2(src_png.with_suffix(".svg"), dst_png.with_suffix(".svg"))
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--resegment", action="store_true")
-    args = parser.parse_args()
-    cells = resegment() if args.resegment else published()
-
-    reference = cells.loc[cells.medium == MEDIA[0], "mean_intensity"].median()
-    cells["relative"] = cells.mean_intensity / reference
-    fields = cells.groupby(["medium", "file"]).relative.median()
-    f2 = cells.loc[cells.medium == MEDIA[0], "relative"]
-    supplemented = cells.loc[cells.medium == MEDIA[1], "relative"]
-    variance = levene(f2, supplemented)
-    field_test = mannwhitneyu(fields[MEDIA[0]], fields[MEDIA[1]], method="exact")
-    pooled = mannwhitneyu(f2, supplemented)
-    for medium in MEDIA:
-        values = cells.loc[cells.medium == medium, "relative"]
-        print(
-            f"{medium}: n = {len(values)} cells, median {values.median():.2f}, "
-            f"field medians {', '.join(f'{v:.2f}' for v in fields[medium])}"
-        )
-    print(
-        f"Levene's test for equal variance: W = {variance.statistic:.2f}, p = {variance.pvalue:.3f}"
-    )
-    print(
-        "field medians, exact Mann-Whitney: "
-        f"U = {field_test.statistic:.0f}, p = {field_test.pvalue:.3f}"
-    )
-    print(f"pooled cells, Mann-Whitney: U = {pooled.statistic:.0f}, p = {pooled.pvalue:.1e}")
-
-    setup_style()
-    fig, ax = plt.subplots(figsize=apc.mpl.get_figure_dimensions("float"), layout="constrained")
-    rng = np.random.default_rng(2)
-    for x, medium in enumerate(MEDIA):
-        values = cells.loc[cells.medium == medium, "relative"].to_numpy()
-        kde = gaussian_kde(values)
-        ys = np.linspace(values.min(), values.max(), 200)
-        scale = 0.35 / kde(ys).max()
-        widths = kde(ys) * scale
-        color = str(COLORS[medium])
-        ax.fill_betweenx(ys, x - widths, x + widths, color=color, alpha=0.25, lw=1, edgecolor=color)
-        jitter = rng.uniform(-1, 1, len(values)) * kde(values) * scale * 0.8
-        ax.scatter(x + jitter, values, s=6, color=color, alpha=0.7, linewidths=0, zorder=3)
-        q1, median, q3 = np.percentile(values, [25, 50, 75])
-        ax.vlines(x, q1, q3, color=str(apc.charcoal), lw=3, zorder=4)
-        ax.scatter([x], [median], s=30, color="white", edgecolors=str(apc.charcoal), zorder=5)
-        for value in fields[medium]:
-            ax.hlines(value, x + 0.42, x + 0.52, color=str(apc.charcoal), lw=1.6)
-    ax.axhline(1.0, color="0.75", ls="--", lw=0.8, zorder=0)
-    top = 1.85
-    ax.plot([0, 0, 1, 1], [top - 0.04, top, top, top - 0.04], color="black", lw=0.8)
-    ax.text(0.5, top + 0.02, f"$p$ = {pooled.pvalue:.1e}", ha="center", va="bottom")
-    ax.set_xticks([0, 1])
-    ax.set_xticklabels(
-        [
-            f"F/2\nn = {(cells.medium == MEDIA[0]).sum()} cells, 4 fields",
-            "F/2 + 0.5% proteose peptone\n+ 0.1% yeast extract\n"
-            f"n = {(cells.medium == MEDIA[1]).sum()} cells, 4 fields",
-        ]
-    )
-    ax.set_ylim(0, 2.0)
-    ax.set_xlim(-0.6, 1.7)
-    ax.set_ylabel("Chlorophyll fluorescence per cell\n(normalized to the median F/2-grown cell)")
-    ax.plot([], [], color=str(apc.charcoal), lw=1.6, label="median of one field")
-    ax.legend(loc="upper left", frameon=False)
-    apc.mpl.style_plot(ax, monospaced_axes="y", categorical_axes="x")
-    save_untemplated(FIGURES / "fig2_chlorophyll_per_cell.png")
+    if not TABLE_DATA.exists():
+        fallback = DATA.parent / "results" / "chlorophyll_chloroplast_by_shape.csv"
+        TABLE_DATA.parent.mkdir(parents=True, exist_ok=True)
+        TABLE_DATA.write_text(fallback.read_text())
+    objects = pd.read_csv(TABLE_DATA)
+    plot(objects)
 
 
 if __name__ == "__main__":
