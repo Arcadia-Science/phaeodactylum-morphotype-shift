@@ -1,8 +1,8 @@
 """Figure 2: chloroplast brightness by cell shape, plus all shapes pooled.
 
-The chloroplast mask is the Figure 2 threshold on the Cy5 plane (CLAHE clip 0.03,
+The chloroplast mask is the threshold on the Cy5 plane (CLAHE clip 0.03,
 white top-hat with a 15-pixel disk, Otsu threshold, objects and holes under 20
-pixels removed, equivalent diameter 5-15 um). The cell shape comes from the
+pixels removed, equivalent diameter 2-15 um). The cell shape comes from the
 brightfield (Mono) plane of the same two-channel ND2 file, segmented with
 Cellpose-SAM (comprehensive_cellpose_analysis_v3 on Modal), filtered by the
 same width/area/thickness cuts as Figure 3, and assigned to triradiate when
@@ -10,11 +10,13 @@ n_arms == 3 or to the nearer k-means centroid (oval-like or fusiform-like) on
 the seven standardized shape descriptors.
 
 Each chloroplast is paired with the brightfield cell that contains most of its
-pixels, requiring at least half of the chloroplast to lie inside that cell.
-Brightness is the mean of the raw Cy5 pixels inside the chloroplast mask,
-normalized to the median of all paired F/2 chloroplasts. Because all fields in
-a medium come from one culture in one well (biological N = 1), p-values on the
-plot are two-sided Mann-Whitney U tests across the chloroplasts in each panel.
+pixels, requiring at least half of the chloroplast to lie inside that cell
+(547 of 684 segmented cells paired: 408 on F/2 and 139 on the supplemented
+medium). Brightness is the area-weighted mean of the raw Cy5 pixels inside the
+chloroplast mask(s) of each cell, normalized to the median of all paired F/2
+cells. Because all fields in a medium come from one culture in one well
+(biological N = 1), p-values on the plot are two-sided Mann-Whitney U tests
+across the cells in each panel.
 """
 
 from pathlib import Path

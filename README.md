@@ -25,7 +25,7 @@ The raw ND2 files are not in this repository. They are at `s3://<bucket>/<sessio
 
 The tables the figures were drawn from are committed:
 
-- `data/chlorophyll_chloroplast_by_shape.csv` holds the 120 chloroplasts segmented on the Cy5 plane (white top-hat and Otsu threshold, 5–15 μm equivalent diameter) and paired with the Cellpose brightfield (Mono) outline of the host cell in the same two-channel ND2 file (76 on F/2 and 44 on the supplemented medium, four fields each). `data/chlorophyll_per_cell_original.csv` holds all 210 chloroplast objects from `DiatomChlorInt.ipynb` before brightfield pairing (131 on F/2 and 79 on the supplemented medium).
+- `data/chlorophyll_chloroplast_by_shape.csv` holds the 547 cells whose chloroplasts were segmented on the Cy5 plane (white top-hat and Otsu threshold, 2–15 μm equivalent diameter) and paired with the Cellpose brightfield (Mono) outline of the host cell in the same two-channel ND2 file at ≥50% overlap (408 on F/2 and 139 on the supplemented medium, four fields each). `data/chlorophyll_per_cell_original.csv` holds the 210 chloroplast objects from `DiatomChlorInt.ipynb` (5–15 μm equivalent diameter) before brightfield pairing.
 - `data/shape/cell_clusters.csv`, `cell_outlines.npz`, and `cluster_crops.npy` hold the 436 filtered masks, their outlines, and the 3-row example mask sheet for the 424 single cells kept after excluding 12 masks that covered touching cells or debris (`phaeo_pleo/labels.py`).
 - `data/hand_counts.csv` is the per-field hand tally of oval, fusiform, and triradiate cells on the same nine brightfield fields.
 - `data/three_armed_review.csv` is the cell-by-cell visual check of three-armed cells on those masks.
@@ -41,7 +41,8 @@ PYTHONPATH=. python scripts/07_plot_feature_comparisons.py
 PYTHONPATH=. python scripts/05_hand_counts.py
 ```
 
-- `figures/fig2_chlorophyll_by_shape.png` (and `.svg`): Figure 2 (`PhaeoChlorophyll`), comparing chloroplast Cy5 intensity between F/2 and the supplemented medium within oval-like, fusiform-like, and triradiate cells and across all morphotypes combined (120 paired chloroplasts, normalized to the F/2 median).
+- `figures/fig1_spotassay.png`: Figure 1 (`PhaeoSpots`), showing the three-plate spot assays (`1:1` to `1:100k`) and colony Cy5 autofluorescence curves across the four *P. tricornutum* strains.
+- `figures/fig2_chlorophyll_by_shape.png` (and `.svg`): Figure 2 (`PhaeoChlorophyll`), comparing chloroplast Cy5 intensity between F/2 and the supplemented medium within oval-like, fusiform-like, and triradiate cells and across all morphotypes combined (547 paired cells, normalized to the F/2 median).
 - `figures/fig3_shape_clusters.png` (and `.svg`): Figure 3 (`PhaeoShape`), showing example mask silhouettes, solidity against aspect ratio for the 424 single cells with non-overlapping Cellpose outlines drawn as markers, segmented shape proportions, and the hand count.
 - `figures/fig4_features_by_shape_and_medium.png` (and `.svg`, plus per-shape panels `fig_features_{oval,fusiform,triradiate}_by_medium.png`): Figure 4 (`PhaeoFeatures`), comparing cell area, minor-axis width, and circularity between F/2 and the supplemented medium within each cell form.
 
