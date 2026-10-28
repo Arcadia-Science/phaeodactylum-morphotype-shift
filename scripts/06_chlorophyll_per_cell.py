@@ -1,10 +1,12 @@
 """Figure 2: representative micrographs (A) and chloroplast Cy5 brightness by morphotype (B).
 
-Panel A shows paired brightfield and grayscale Cy5 chlorophyll autofluorescence crops
-at a common spatial scale (18.4 x 18.4 um per crop, 5 um scale bar) and identical Cy5
-intensity window (400-13,500 counts) for one representative cell in each morphotype and
-medium. Solid blue (F/2) or amber (F/2 + peptone + yeast extract) contours mark the
-Cellpose-SAM brightfield cell body outline on both the brightfield and Cy5 rows.
+Panel A shows paired brightfield (top row) and grayscale Cy5 chlorophyll autofluorescence
+crops (bottom row) at a common spatial scale (18.4 x 18.4 um per crop, 5 um scale bar)
+and identical Cy5 intensity window (400-13,500 counts). Each morphotype (oval-like,
+fusiform-like, triradiate) is a single composite side-by-side image (F/2 on the left,
++ peptone/YE on the right, separated by a narrow white divider), so the morphotype
+header is the native centered matplotlib title of that composite axis and all three
+morphotype blocks span the full width of the figure evenly.
 
 Panel B compares chloroplast Cy5 brightness across all 547 paired cells (408 on F/2
 and 139 on the supplemented medium), split by morphotype and pooled across all
@@ -20,7 +22,6 @@ import arcadia_pycolor as apc
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.gridspec import GridSpec, GridSpecFromSubplotSpec
 from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
 from scipy.stats import gaussian_kde, levene, mannwhitneyu
@@ -45,74 +46,77 @@ def _format_p(p: float) -> str:
     return f"$p$ = {p:.3f}"
 
 
-def _draw_micrograph_row(fig, outer_slot, crops, reference_cy5: float) -> None:
-    sub_gs = GridSpecFromSubplotSpec(
-        2, 6, subplot_spec=outer_slot, wspace=0.08, hspace=0.22
-    )
+def plot(objects: pd.DataFrame) -> None:
+    setup_style()
+    fig_w = 11.2
+    fig_h = 8.8
+    fig = plt.figure(figsize=(fig_w, fig_h))
+
+    reference = float(objects.loc[objects.medium == MEDIA[0], "cy5_mean"].median())
+    crops = np.load(CROPS_NPZ)
+
+    left_margin = 0.095
+    right_margin = 0.985
+    total_w = right_margin - left_margin
+
+    # Panel A: 3 morphotype groups spanning the full width [left_margin, right_margin]
+    top_gap = 0.042
+    group_w = (total_w - 2 * top_gap) / 3.0
+    intra_gap = 0.012
+    tile_w = (group_w - intra_gap) / 2.0
+    tile_in = tile_w * fig_w
+    tile_h = tile_in / fig_h
+
+    y_bf = 0.735
+    y_cy5 = 0.515
+
     med_keys = [("F2", MEDIA[0], "F/2"), ("supp", MEDIA[1], "+ peptone/YE")]
 
     for s_idx, shape in enumerate(SHAPES):
+        group_x0 = left_margin + s_idx * (group_w + top_gap)
+
         for m_idx, (m_short, med_full, short_med) in enumerate(med_keys):
-            col = 2 * s_idx + m_idx
+            x0 = group_x0 + m_idx * (tile_w + intra_gap)
             key = f"{shape}__{m_short}"
             bf = crops[f"{key}_bf"]
             cy5 = crops[f"{key}_cy5"]
             cm = crops[f"{key}_cell_mask"]
-            area_um2, width_um, length_um, cy5_mean = crops[f"{key}_meta"]
-            rel_cy5 = float(cy5_mean) / reference_cy5
+            area_um2, _width_um, _length_um, cy5_mean = crops[f"{key}_meta"]
+            rel_cy5 = float(cy5_mean) / reference
             contour_color = str(COLORS[med_full])
 
             # Row 0: Brightfield + Cellpose-SAM cell mask
-            ax_bf = fig.add_subplot(sub_gs[0, col])
+            ax_bf = fig.add_axes([x0, y_bf, tile_w, tile_h])
             p1, p99 = np.percentile(bf, [1, 99.5])
             bf_disp = np.clip((bf - p1) / max(p99 - p1, 1e-5), 0.0, 1.0)
-            ax_bf.imshow(bf_disp, cmap="gray", vmin=0.0, vmax=1.0)
-            ax_bf.contour(cm.astype(float), levels=[0.5], colors=[contour_color], linewidths=1.7)
+            ax_bf.imshow(bf_disp, cmap="gray", vmin=0.0, vmax=1.0, aspect="auto")
+            ax_bf.contour(cm.astype(float), levels=[0.5], colors=[contour_color], linewidths=1.8)
             ax_bf.set_xticks([])
             ax_bf.set_yticks([])
             for spine in ax_bf.spines.values():
                 spine.set_visible(True)
                 spine.set_edgecolor(contour_color)
-                spine.set_linewidth(1.4)
+                spine.set_linewidth(1.6)
 
             ax_bf.set_title(
-                f"{short_med}\n{area_um2:.0f} \u03bcm\u00b2 ({width_um:.1f}\u00d7{length_um:.1f} \u03bcm)",
-                fontsize=10,
-                pad=4,
+                f"{short_med} ({area_um2:.0f} \u03bcm\u00b2)",
+                fontsize=10.5,
+                fontweight="bold" if m_idx == 0 else "normal",
+                pad=5,
             )
-            if m_idx == 0:
-                ax_bf.text(
-                    1.04,
-                    1.34,
-                    shape,
-                    transform=ax_bf.transAxes,
-                    ha="center",
-                    va="bottom",
-                    fontsize=12,
-                    fontweight="bold",
-                )
-            if col == 0:
-                ax_bf.set_ylabel("Brightfield", fontsize=11, fontweight="bold", labelpad=6)
-                ax_bf.text(
-                    -0.32,
-                    1.34,
-                    "A",
-                    transform=ax_bf.transAxes,
-                    fontsize=13,
-                    fontweight="bold",
-                    va="bottom",
-                )
+            if s_idx == 0 and m_idx == 0:
+                ax_bf.set_ylabel("Brightfield", fontsize=11.5, fontweight="bold", labelpad=8)
                 # 5 um scale bar on the first panel
                 bar_px = 5.0 / PIXEL_SIZE_UM  # 46.15 px
                 h, w = bf.shape
-                x0 = w - bar_px - 12
-                y0 = h - 14
+                bx0 = w - bar_px - 12
+                by0 = h - 14
                 ax_bf.add_patch(
-                    Rectangle((x0, y0), bar_px, 5.0, facecolor="white", edgecolor="black", lw=0.5)
+                    Rectangle((bx0, by0), bar_px, 5.0, facecolor="white", edgecolor="black", lw=0.5)
                 )
                 ax_bf.text(
-                    x0 + bar_px / 2,
-                    y0 - 4,
+                    bx0 + bar_px / 2,
+                    by0 - 4,
                     "5 \u03bcm",
                     color="white",
                     fontsize=9,
@@ -127,43 +131,65 @@ def _draw_micrograph_row(fig, outer_slot, crops, reference_cy5: float) -> None:
                 )
 
             # Row 1: Grayscale Cy5 chlorophyll autofluorescence + cell body outline
-            ax_cy5 = fig.add_subplot(sub_gs[1, col])
+            ax_cy5 = fig.add_axes([x0, y_cy5, tile_w, tile_h])
             ax_cy5.imshow(
-                cy5 / reference_cy5,
+                cy5 / reference,
                 cmap="gray",
-                vmin=CY5_VMIN / reference_cy5,
-                vmax=CY5_VMAX / reference_cy5,
+                vmin=CY5_VMIN / reference,
+                vmax=CY5_VMAX / reference,
+                aspect="auto",
             )
             ax_cy5.contour(
-                cm.astype(float), levels=[0.5], colors=[contour_color], linewidths=1.7
+                cm.astype(float), levels=[0.5], colors=[contour_color], linewidths=1.8
             )
             ax_cy5.set_xticks([])
             ax_cy5.set_yticks([])
             for spine in ax_cy5.spines.values():
                 spine.set_visible(True)
                 spine.set_edgecolor(contour_color)
-                spine.set_linewidth(1.4)
-            ax_cy5.set_title(f"Chloroplast Cy5 = {rel_cy5:.2f}\u00d7", fontsize=10, pad=4)
-            if col == 0:
-                ax_cy5.set_ylabel("Cy5 chlorophyll", fontsize=11, fontweight="bold", labelpad=6)
+                spine.set_linewidth(1.6)
+            ax_cy5.set_title(f"Cy5 = {rel_cy5:.2f}\u00d7", fontsize=10.5, pad=5)
+            if s_idx == 0 and m_idx == 0:
+                ax_cy5.set_ylabel("Cy5 chlorophyll", fontsize=11.5, fontweight="bold", labelpad=8)
 
+        # Group header axis spanning the exact width [group_x0, group_x0 + group_w] of the two tiles
+        ax_hdr = fig.add_axes([group_x0, y_bf + tile_h + 0.036, group_w, 0.030])
+        ax_hdr.set_xlim(0.0, 1.0)
+        ax_hdr.set_ylim(0.0, 1.0)
+        ax_hdr.axis("off")
+        ax_hdr.plot([0.0, 1.0], [0.08, 0.08], color="0.25", lw=1.3, clip_on=False)
+        ax_hdr.text(
+            0.5,
+            0.28,
+            shape,
+            ha="center",
+            va="bottom",
+            fontsize=13,
+            fontweight="bold",
+        )
+        if s_idx == 0:
+            ax_hdr.text(
+                -0.25,
+                0.28,
+                "A",
+                ha="left",
+                va="bottom",
+                fontsize=14,
+                fontweight="bold",
+                clip_on=False,
+            )
 
-def plot(objects: pd.DataFrame) -> None:
-    setup_style()
-    width, height = apc.mpl.get_figure_dimensions("full_wide")
-    fig = plt.figure(figsize=(width * 1.15, height * 2.22), layout="constrained")
-    fig.get_layout_engine().set(rect=(0.01, 0.02, 0.99, 0.98))
-    outer = GridSpec(2, 1, figure=fig, height_ratios=[1.08, 1.12], hspace=0.12)
-
-    reference = float(objects.loc[objects.medium == MEDIA[0], "cy5_mean"].median())
-    crops = np.load(CROPS_NPZ)
-    _draw_micrograph_row(fig, outer[0], crops, reference)
-
+    # Panel B: 4 violin plots spanning the exact same full width [left_margin, right_margin]
     panels = [*SHAPES, "all morphotypes"]
-    bot_gs = GridSpecFromSubplotSpec(1, len(panels), subplot_spec=outer[1], wspace=0.09)
+    bot_gap = 0.034
+    bot_w = (total_w - 3 * bot_gap) / 4.0
+    y_bot = 0.095
+    h_bot = 0.355
+
     axes = []
     for i in range(len(panels)):
-        ax = fig.add_subplot(bot_gs[0, i], sharey=axes[0] if axes else None)
+        bx = left_margin + i * (bot_w + bot_gap)
+        ax = fig.add_axes([bx, y_bot, bot_w, h_bot], sharey=axes[0] if axes else None)
         if i > 0:
             plt.setp(ax.get_yticklabels(), visible=False)
         axes.append(ax)
@@ -211,14 +237,14 @@ def plot(objects: pd.DataFrame) -> None:
             _format_p(u_stat.pvalue),
             ha="center",
             va="bottom",
-            fontsize=10,
+            fontsize=10.5,
         )
         counts = [len(groups[0]), len(groups[1])]
-        ax.set_title(shape, fontsize=12, fontweight="bold", pad=6)
+        ax.set_title(shape, fontsize=12.5, fontweight="bold", pad=8)
         ax.set_xticks([0, 1])
         ax.set_xticklabels(
-            [f"F/2\nn = {counts[0]}", f"F/2 + peptone\n+ yeast extract\nn = {counts[1]}"],
-            fontsize=9.5,
+            [f"F/2\nn = {counts[0]}", f"+ peptone/YE\nn = {counts[1]}"],
+            fontsize=10,
         )
         ax.tick_params(axis="y", labelsize=10)
         ax.set_xlim(-0.65, 1.65)
@@ -226,19 +252,21 @@ def plot(objects: pd.DataFrame) -> None:
         apc.mpl.style_plot(ax, monospaced_axes="y", categorical_axes="x")
         if idx == 0:
             ax.text(
-                -0.24,
+                -0.34,
                 1.05,
                 "B",
                 transform=ax.transAxes,
-                fontsize=13,
+                fontsize=14,
                 fontweight="bold",
                 va="bottom",
+                ha="left",
             )
 
     axes[0].set_ylabel(
-        "Chloroplast Cy5 intensity\n(relative to the F/2 median)", fontsize=11
+        "Chloroplast Cy5 intensity\n(relative to the F/2 median)", fontsize=11.5, labelpad=8
     )
-    fig.legend(
+
+    axes[1].legend(
         handles=[
             Line2D(
                 [0],
@@ -252,7 +280,8 @@ def plot(objects: pd.DataFrame) -> None:
             for m in MEDIA
         ],
         frameon=False,
-        loc="outside lower center",
+        loc="upper center",
+        bbox_to_anchor=(1.08, -0.18),
         ncol=2,
         fontsize=10.5,
     )
