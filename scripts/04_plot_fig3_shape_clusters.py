@@ -42,6 +42,41 @@ SILHOUETTE_GAP_PT = 1.5
 SILHOUETTE_FRAME_PT = (900.0, 385.0)
 ASPECT_LIMITS = (0.9, 6.5)
 SOLIDITY_LIMITS = (0.45, 1.0)
+# Eight examples per form, left to right. This is the seed-3 draw, with two
+# swaps: fusiform column 7 was a short blunt mask (F2_SW_002 id 34), and
+# triradiate column 4 was a two-armed cell (FPY_SW_003 id 20).
+GALLERY = {
+    "oval-like": [
+        ("105518_F2_SW_001", 36),
+        ("105518_F2_SW_004", 78),
+        ("105518_F2_SW_004", 59),
+        ("105518_F2_SW_001", 15),
+        ("105518_F2_SW_001", 14),
+        ("105518_F2+Peptone_YeastExtract_SW_003", 17),
+        ("105518_F2_SW_003", 48),
+        ("105518_F2_SW_004", 56),
+    ],
+    "fusiform-like": [
+        ("105518_F2_SW_004", 57),
+        ("105518_F2_SW_002", 4),
+        ("105518_F2+Peptone_YeastExtract_SW_002", 18),
+        ("105518_F2+Peptone_YeastExtract_SW_004", 26),
+        ("105518_F2+Peptone_YeastExtract_SW_001", 10),
+        ("105518_F2+Peptone_YeastExtract_SW_004", 16),
+        ("105518_F2_SW_001", 31),
+        ("105518_F2+Peptone_YeastExtract_SW_002", 4),
+    ],
+    "triradiate": [
+        ("105518_F2+Peptone_YeastExtract_SW_003", 11),
+        ("105518_F2_SW_004", 8),
+        ("105518_F2_SW_004", 143),
+        ("105518_F2_SW_004", 77),
+        ("105518_F2+Peptone_YeastExtract_SW_005", 22),
+        ("105518_F2+Peptone_YeastExtract_SW_005", 16),
+        ("105518_F2_SW_001", 53),
+        ("105518_F2_SW_004", 98),
+    ],
+}
 
 
 def thin_without_overlap(positions, boxes, gap) -> list[int]:
@@ -94,27 +129,26 @@ def draw_mask_markers(ax, cells: pd.DataFrame, outlines) -> int:
 
 
 def example_sheet(cells: pd.DataFrame, mask_dir: Path) -> np.ndarray:
-    """Tile real mask crops, one row per shape, at the camera-pixel scale."""
-    crops: dict[str, list] = {name: [] for name in SHAPES}
+    """Tile the published example masks, one row per shape, at camera scale."""
+    wanted = {(file, cell_id) for pairs in GALLERY.values() for file, cell_id in pairs}
+    crops: dict[tuple[str, int], np.ndarray] = {}
     for file, block in cells.groupby("file"):
         mask = np.load(mask_dir / f"{file}.npy")
         for cell in block.itertuples():
+            key = (file, int(cell.cell_id))
+            if key not in wanted:
+                continue
             ys, xs = np.nonzero(mask == int(cell.cell_id))
             if len(ys) == 0:
                 continue
-            crop = mask[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1] == int(cell.cell_id)
-            if max(crop.shape) > TILE:
-                continue
-            crops[cell.shape].append(crop)
+            crops[key] = mask[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1] == int(cell.cell_id)
+    missing = wanted - set(crops)
+    if missing:
+        raise KeyError(f"example masks not found: {sorted(missing)}")
     sheet = np.zeros((len(SHAPES) * TILE, PER_ROW * TILE))
-    rng = np.random.default_rng(3)
     for row, name in enumerate(SHAPES):
-        pool = crops[name]
-        if not pool:
-            continue
-        picks = rng.choice(len(pool), min(PER_ROW, len(pool)), replace=False)
-        for column, pick in enumerate(picks):
-            crop = pool[int(pick)]
+        for column, key in enumerate(GALLERY[name]):
+            crop = crops[key]
             top = row * TILE + (TILE - crop.shape[0]) // 2
             left = column * TILE + (TILE - crop.shape[1]) // 2
             sheet[top : top + crop.shape[0], left : left + crop.shape[1]] = crop
