@@ -34,6 +34,7 @@ COLORS = {MEDIA[0]: apc.aegean, MEDIA[1]: apc.amber}
 TABLE_DATA = DATA / "chlorophyll_chloroplast_by_shape.csv"
 CROPS_NPZ = DATA / "fig2_representative_crops.npz"
 OUT_PNG = FIGURES / "fig2_chlorophyll_by_shape.png"
+PUB_PNG = FIGURES / "PhaeoChlorophyll.png"
 LEGACY_PNG = FIGURES / "fig_chlorophyll_by_shape_chloroplast.png"
 
 CY5_VMIN = 400.0
@@ -67,8 +68,8 @@ def plot(objects: pd.DataFrame) -> None:
     tile_in = tile_w * fig_w
     tile_h = tile_in / fig_h
 
-    y_bf = 0.735
-    y_cy5 = 0.515
+    y_bf = 0.725
+    y_cy5 = 0.525
 
     med_keys = [("F2", MEDIA[0], "F/2"), ("supp", MEDIA[1], "+ peptone/YE")]
 
@@ -80,26 +81,22 @@ def plot(objects: pd.DataFrame) -> None:
             key = f"{shape}__{m_short}"
             bf = crops[f"{key}_bf"]
             cy5 = crops[f"{key}_cy5"]
-            cm = crops[f"{key}_cell_mask"]
-            area_um2, _width_um, _length_um, cy5_mean = crops[f"{key}_meta"]
-            rel_cy5 = float(cy5_mean) / reference
-            contour_color = str(COLORS[med_full])
+            border_color = str(COLORS[med_full])
 
-            # Row 0: Brightfield + Cellpose-SAM cell mask
+            # Row 0: Brightfield
             ax_bf = fig.add_axes([x0, y_bf, tile_w, tile_h])
             p1, p99 = np.percentile(bf, [1, 99.5])
             bf_disp = np.clip((bf - p1) / max(p99 - p1, 1e-5), 0.0, 1.0)
             ax_bf.imshow(bf_disp, cmap="gray", vmin=0.0, vmax=1.0, aspect="auto")
-            ax_bf.contour(cm.astype(float), levels=[0.5], colors=[contour_color], linewidths=1.8)
             ax_bf.set_xticks([])
             ax_bf.set_yticks([])
             for spine in ax_bf.spines.values():
                 spine.set_visible(True)
-                spine.set_edgecolor(contour_color)
+                spine.set_edgecolor(border_color)
                 spine.set_linewidth(1.6)
 
             ax_bf.set_title(
-                f"{short_med} ({area_um2:.0f} \u03bcm\u00b2)",
+                short_med,
                 fontsize=10.5,
                 fontweight="bold" if m_idx == 0 else "normal",
                 pad=5,
@@ -130,7 +127,7 @@ def plot(objects: pd.DataFrame) -> None:
                     ),
                 )
 
-            # Row 1: Grayscale Cy5 chlorophyll autofluorescence + cell body outline
+            # Row 1: Grayscale Cy5 chlorophyll autofluorescence
             ax_cy5 = fig.add_axes([x0, y_cy5, tile_w, tile_h])
             ax_cy5.imshow(
                 cy5 / reference,
@@ -139,16 +136,12 @@ def plot(objects: pd.DataFrame) -> None:
                 vmax=CY5_VMAX / reference,
                 aspect="auto",
             )
-            ax_cy5.contour(
-                cm.astype(float), levels=[0.5], colors=[contour_color], linewidths=1.8
-            )
             ax_cy5.set_xticks([])
             ax_cy5.set_yticks([])
             for spine in ax_cy5.spines.values():
                 spine.set_visible(True)
-                spine.set_edgecolor(contour_color)
+                spine.set_edgecolor(border_color)
                 spine.set_linewidth(1.6)
-            ax_cy5.set_title(f"Cy5 = {rel_cy5:.2f}\u00d7", fontsize=10.5, pad=5)
             if s_idx == 0 and m_idx == 0:
                 ax_cy5.set_ylabel("Cy5 chlorophyll", fontsize=11.5, fontweight="bold", labelpad=8)
 
@@ -285,15 +278,8 @@ def plot(objects: pd.DataFrame) -> None:
         ncol=2,
         fontsize=10.5,
     )
-    save_untemplated(OUT_PNG)
-    save_untemplated_copy(OUT_PNG, LEGACY_PNG)
-    print("wrote", OUT_PNG, "and", LEGACY_PNG)
-
-
-def save_untemplated_copy(src_png: Path, dst_png: Path) -> None:
-    shutil.copy2(src_png, dst_png)
-    if src_png.with_suffix(".svg").exists():
-        shutil.copy2(src_png.with_suffix(".svg"), dst_png.with_suffix(".svg"))
+    save_untemplated(OUT_PNG, aliases=(PUB_PNG, LEGACY_PNG))
+    print("wrote", OUT_PNG, PUB_PNG, "and", LEGACY_PNG)
 
 
 def main() -> None:
