@@ -16,7 +16,6 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
-from PIL import Image
 
 from phaeo_pleo.config import DATA, FIGURES
 from phaeo_pleo.plotting import save_untemplated, setup_style
@@ -40,16 +39,16 @@ STRAIN_MARKERS = {
 PLATES_NPZ = DATA / "fig1_plate_photos.npz"
 SPOT_CSV = DATA / "spot_assay_cy5_quantification.csv"
 OUT_PNG = FIGURES / "fig1_spotassay.png"
+MEDIA_PNG = FIGURES / "PhaeoSpots.png"
 
 
 def _ensure_plate_photos() -> dict[str, np.ndarray]:
-    if PLATES_NPZ.exists():
-        return dict(np.load(PLATES_NPZ))
-    im0 = np.array(Image.open("/tmp/phaeoFig_Im0.png"))
-    im1 = np.array(Image.open("/tmp/phaeoFig_Im1.png"))
-    im2 = np.array(Image.open("/tmp/phaeoFig_Im2.png"))
-    np.savez_compressed(PLATES_NPZ, f2=im0, fpy=im1, mb=im2)
-    return {"f2": im0, "fpy": im1, "mb": im2}
+    if not PLATES_NPZ.exists():
+        raise FileNotFoundError(
+            f"Missing committed plate photo cache: {PLATES_NPZ}. "
+            "Ensure data/fig1_plate_photos.npz is present in the repository."
+        )
+    return dict(np.load(PLATES_NPZ))
 
 
 def plot() -> None:
@@ -198,8 +197,8 @@ def plot() -> None:
         fontsize=10,
     )
 
-    save_untemplated(OUT_PNG)
-    print("wrote", OUT_PNG)
+    save_untemplated(OUT_PNG, aliases=(MEDIA_PNG,))
+    print("wrote", OUT_PNG, "and", MEDIA_PNG)
 
 
 if __name__ == "__main__":

@@ -2,9 +2,9 @@
 
 Uses the same 424 single cells as Figure 3. Produces a combined 3 x 3 figure
 (rows: oval-like, fusiform-like, triradiate; columns: cell area, minor-axis
-width, circularity) as well as the per-shape 1 x 3 figures. Because all fields
-in a medium come from one culture in one well (biological N = 1), the p-value
-on each panel is the two-sided Mann-Whitney U test across cells of that shape.
+width, circularity). Because all fields in a medium come from one culture in
+one well (biological N = 1), the p-value on each panel is the two-sided
+Mann-Whitney U test across cells of that shape.
 """
 
 import arcadia_pycolor as apc
@@ -24,12 +24,8 @@ PANELS = [
     ("primary_circularity", "Circularity (4\u03c0\u00b7area / perimeter\u00b2)"),
 ]
 MEDIUM_COLORS = {MEDIA[0]: apc.aegean, MEDIA[1]: apc.amber}
-FILES = {
-    "oval-like": "fig_features_oval_by_medium.png",
-    "fusiform-like": "fig_features_fusiform_by_medium.png",
-    "triradiate": "fig_features_triradiate_by_medium.png",
-}
-COMBINED_FILE = "fig4_features_by_shape_and_medium.png"
+COMBINED_FILE = FIGURES / "fig4_features_by_shape_and_medium.png"
+MEDIA_PNG = FIGURES / "PhaeoFeatures.png"
 
 
 def _format_p(p: float) -> str:
@@ -86,18 +82,13 @@ def _draw_panel(
     ax.set_ylim(low, bar_high + span * 0.20)
 
 
-def plot_shape(cells: pd.DataFrame, shape: str) -> None:
+def log_shape_stats(cells: pd.DataFrame, shape: str) -> None:
     block = cells[cells["shape"] == shape]
     print(
         f"\n{shape}: {(block.medium == MEDIA[0]).sum()} on F/2, "
         f"{(block.medium == MEDIA[1]).sum()} on the supplement"
     )
-    setup_style()
-    width, height = apc.mpl.get_figure_dimensions("full_wide")
-    fig, axes = plt.subplots(1, len(PANELS), figsize=(width, height * 1.15), layout="constrained")
-    fig.get_layout_engine().set(rect=(0.02, 0.02, 0.98, 0.98))
-    rng = np.random.default_rng(2)
-    for ax, (column, ylabel) in zip(axes, PANELS, strict=True):
+    for column, _ylabel in PANELS:
         groups = [block.loc[block.medium == medium, column] for medium in MEDIA]
         variance = levene(*groups)
         pooled = mannwhitneyu(*groups)
@@ -105,8 +96,6 @@ def plot_shape(cells: pd.DataFrame, shape: str) -> None:
             f"  {column}: Levene p = {variance.pvalue:.3g}; "
             f"cells U = {pooled.statistic:.0f}, p = {pooled.pvalue:.3g}"
         )
-        _draw_panel(ax, block, column, ylabel, rng, title=shape)
-    save_untemplated(FIGURES / FILES[shape])
 
 
 def plot_combined(cells: pd.DataFrame) -> None:
@@ -153,15 +142,14 @@ def plot_combined(cells: pd.DataFrame) -> None:
         loc="outside lower center",
         ncol=2,
     )
-    out = FIGURES / COMBINED_FILE
-    save_untemplated(out)
-    print("wrote", out)
+    save_untemplated(COMBINED_FILE, aliases=(MEDIA_PNG,))
+    print("wrote", COMBINED_FILE, "and", MEDIA_PNG)
 
 
 def main() -> None:
     cells = load_kept()
     for shape in SHAPES:
-        plot_shape(cells, shape)
+        log_shape_stats(cells, shape)
     plot_combined(cells)
 
 

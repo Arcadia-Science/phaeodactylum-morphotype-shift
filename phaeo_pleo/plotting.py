@@ -1,5 +1,6 @@
 """Shared figure helpers in the Arcadia style."""
 
+import shutil
 from pathlib import Path
 
 import matplotlib
@@ -14,8 +15,8 @@ def setup_style() -> None:
     apc.mpl.setup(font_dirpath=str(fonts) if fonts.exists() else None)
 
 
-def save_untemplated(path: Path) -> None:
-    """Save PNG and SVG with the Arcadia print settings, for figures taller than a template."""
+def save_untemplated(path: Path, aliases: tuple[Path, ...] = ()) -> None:
+    """Save PNG and SVG with the Arcadia print settings, and optionally copy to alias names."""
     path.parent.mkdir(parents=True, exist_ok=True)
     svg = path.with_suffix(".svg")
     plt.savefig(path, **apc.mpl.SAVEFIG_KWARGS_PRINT)
@@ -25,6 +26,10 @@ def save_untemplated(path: Path) -> None:
         fixer(str(svg))
     plt.close()
     _flatten(path)
+    for alias in aliases:
+        alias.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, alias)
+        shutil.copy2(svg, alias.with_suffix(".svg"))
 
 
 def _flatten(png: Path) -> None:

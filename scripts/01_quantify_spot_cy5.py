@@ -2,8 +2,7 @@
 
 Reads the Azure 600 Cy5 TIFFs for F/2 (three plates), F/2 plus 0.5% proteose
 peptone and 0.1% yeast extract (two plates), and Marine Broth (three plates),
-and writes
-data/spot_assay_cy5_quantification.csv. Figure 1 is drawn entirely from that table.
+and writes data/spot_assay_cy5_quantification.csv. Figure 1B is drawn from that table.
 
 Each spot is a disk of radius 48 pixels. cy5_mean_bgsub_au is the mean inside
 that disk minus the median intensity of the unspotted agar on the same plate.
@@ -17,15 +16,15 @@ tilt. The script finds the two brightest spots in each row, estimates that
 row's step, and then walks the remaining dilutions. Marine Broth colonies are
 too dim to track, so those plates use a fixed 4 by 6 grid.
 
-The TIFFs are not in this repository. Pass the folder that contains them:
+By default, the script looks for the TIFFs in data/raw/ (or data/raw/spot_assay_plates_azure600/).
+You can also pass a custom directory or set PHAEO_TIFF_DIR:
 
-    python scripts/01_quantify_spot_cy5.py /path/to/cy5_tifs
-
-The copies used for the published figure are in <plate_tifs_dir>.
+    python scripts/01_quantify_spot_cy5.py [path/to/cy5_tifs]
 """
 
 from __future__ import annotations
 import argparse
+import os
 from pathlib import Path
 
 import numpy as np
@@ -34,7 +33,7 @@ import tifffile
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
 from scipy.signal import find_peaks
 
-from phaeo_pleo.config import DATA
+from phaeo_pleo.config import DATA, RAW, resolve_raw_path
 
 STRAINS = ["UTEX 646", "CCMP 2560", "CCAP 1055/1", "CCAP 1055/18"]
 DILUTIONS = ["1:1", "1:10", "1:100", "1:1k", "1:10k", "1:100k"]
@@ -174,7 +173,14 @@ def quantify(tiff_dir: Path) -> pd.DataFrame:
     disk = _disk(radius)
     rows: list[dict] = []
     for medium, plate, filename in PLATES:
-        image = tifffile.imread(tiff_dir / filename)[:, :, 0].astype(np.float32)
+        tif_path = resolve_raw_path(filename, tiff_dir)
+        if not tif_path.exists():
+            raise FileNotFoundError(
+                f"Missing Cy5 plate scan {filename} in {tiff_dir}. "
+                "Download the BioImage Archive spot_assay_plates_azure600 files into data/raw/ "
+                "or pass the folder path to scripts/01_quantify_spot_cy5.py."
+            )
+        image = tifffile.imread(tif_path)[:, :, 0].astype(np.float32)
         background = float(np.median(image[350:1000, 200:900]))
         background_stored = round(background, 2)
         if medium == "Marine Broth":
@@ -224,9 +230,9 @@ def main() -> None:
     parser.add_argument(
         "tiff_dir",
         nargs="?",
-        default="/path/to/plate_tifs",
+        default=Path(os.environ.get("PHAEO_TIFF_DIR", RAW)),
         type=Path,
-        help="Folder of the nine Azure 600 Cy5 TIFFs",
+        help="Folder containing the eight Azure 600 Cy5 TIFFs (default: data/raw/)",
     )
     args = parser.parse_args()
     table = quantify(args.tiff_dir)

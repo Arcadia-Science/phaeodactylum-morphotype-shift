@@ -13,7 +13,7 @@ import tifffile
 from analysis.segment import SegmentConfig
 from PIL import Image
 
-from phaeo_pleo.config import FIELDS, RAW, RESULTS
+from phaeo_pleo.config import FIELDS, RAW, RESULTS, resolve_raw_path
 from phaeo_pleo.segment import load_first_brightfield_plane, segment_plane
 
 
@@ -31,7 +31,8 @@ def main() -> None:
     print(f"Cellpose-SAM config: {config.to_dict()}")
     for names in FIELDS.values():
         for name in names:
-            result = segment_plane(load_first_brightfield_plane(RAW / f"{name}.nd2"), config)
+            nd2_path = resolve_raw_path(f"{name}.nd2", RAW)
+            result = segment_plane(load_first_brightfield_plane(nd2_path), config)
             tifffile.imwrite(out / f"{name}.tif", result.mask, compression="zlib")
             Image.fromarray(result.overlay).save(out / f"{name}_overlay.jpg", quality=85)
             print(f"{name}: {int(result.mask.max())} masks")

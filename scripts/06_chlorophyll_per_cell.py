@@ -15,9 +15,6 @@ morphotypes. Because all fields in a medium come from one culture in one well
 across the cells in each panel.
 """
 
-from pathlib import Path
-import shutil
-
 import arcadia_pycolor as apc
 import matplotlib.pyplot as plt
 import numpy as np
