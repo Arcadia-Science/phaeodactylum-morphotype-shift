@@ -1,12 +1,18 @@
 """Paths, image fields, and the fixed analysis constants used across the scripts."""
 
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
-RAW = DATA / "raw"
+RAW = Path(os.environ.get("PHAEO_RAW_DIR", DATA / "raw"))
 RESULTS = ROOT / "results"
 FIGURES = ROOT / "figures"
+
+# BioImage Archive accession (replace S-BIADXXXX once assigned by EBI BioStudies).
+BIA_ACCESSION = os.environ.get("PHAEO_BIA_ACCESSION", "S-BIADXXXX")
+BIA_STUDY_URL = f"https://www.ebi.ac.uk/biostudies/bioimages/studies/{BIA_ACCESSION}"
+BIA_FILES_URL = f"https://www.ebi.ac.uk/biostudies/files/{BIA_ACCESSION}"
 
 # Raw ND2 files for the 7 May 2024 imaging session (Nikon Ti2-E with CSU-W1 SoRa).
 S3_SESSION = "s3://arcadia-microscopy-data/Hina/Cameron/20240507_Ptricorn_Pleo"
@@ -31,6 +37,28 @@ CY5_FIELDS = {
         f"105518_F2+Peptone_YeastExtract_SW_Cy5_{i:03d}" for i in range(1, 5)
     ],
 }
+
+# Day-8 Azure 600 spot-assay plate TIFFs (8 quantified 16-bit Cy5 scans + 8 RGB photos).
+SPOT_ASSAY_CY5_TIFS = (
+    "f2429p1cy5.tif",
+    "f2429p2cy5.tif",
+    "f2429pcy5.tif",
+    "fpy429p1cy5.tif",
+    "fpy429p2cy5.tif",
+    "mb429p1cy5.tif",
+    "mb429p2cy5.tif",
+    "mb429p3cy5.tif",
+)
+SPOT_ASSAY_RGB_TIFS = (
+    "f2429p1.tif",
+    "f2429p2.tif",
+    "f2429p3.tif",
+    "fpy429p1.tif",
+    "fpy429p2.tif",
+    "mb429p1.tif",
+    "mb429p2.tif",
+    "mb429p3.tif",
+)
 
 # Plan Apo lambda D 40x/0.95, no relay: recorded in the ND2 metadata for this session.
 PIXEL_SIZE_UM = 0.1625
@@ -63,9 +91,39 @@ FEATURES = [
 
 MORPHOTYPES = ("oval-like", "fusiform-like", "triradiate-like")
 
+BIA_SUBDIRS = (
+    "",
+    "spot_assay_plates_azure600",
+    "brightfield_morphology_time_series",
+    "chlorophyll_cy5_two_channel_snapshots",
+)
+
+
+def bia_safe_name(name: str) -> str:
+    """Convert original '+' filename to BioImage Archive sanitized '_plus_' filename."""
+    return name.replace("+", "_plus_")
+
+
+def resolve_raw_path(filename: str, raw_dir: Path = RAW) -> Path:
+    """Locate a raw .nd2 or .tif file in raw_dir across '+' and '_plus_' naming and BIA folders."""
+    candidates_names = [filename]
+    if "+" in filename:
+        candidates_names.append(filename.replace("+", "_plus_"))
+    elif "_plus_" in filename:
+        candidates_names.append(filename.replace("_plus_", "+"))
+
+    for subdir in BIA_SUBDIRS:
+        base = raw_dir / subdir if subdir else raw_dir
+        for cand in candidates_names:
+            path = base / cand
+            if path.exists():
+                return path
+    return raw_dir / filename
+
 
 def medium_of(field: str) -> str:
+    canonical = field.replace("_plus_", "+")
     for medium, names in {**FIELDS, **CY5_FIELDS}.items():
-        if field in names:
+        if canonical in names:
             return medium
     raise KeyError(field)

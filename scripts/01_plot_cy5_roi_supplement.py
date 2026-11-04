@@ -1,0 +1,157 @@
+"""Supplemental figure: Day-8 Cy5 plate scans with quantification ROIs overlaid.
+
+Shows the 8 quantified replicate plates used for colony Cy5: F/2 (3 plates),
+F/2 + peptone + yeast extract (2 plates), and Marine Broth (3 plates). All 8
+panels share a single identical brightness and contrast stretch (vmin, vmax).
+
+Reads the raw Cy5 TIFFs from data/raw/ (or the directory passed on the command
+line / via PHAEO_TIFF_DIR).
+"""
+
+from __future__ import annotations
+import argparse
+import os
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import tifffile
+from matplotlib.patches import Circle
+
+from phaeo_pleo.config import DATA, FIGURES, RAW, resolve_raw_path
+from phaeo_pleo.plotting import save_untemplated, setup_style
+
+SPOT_CSV = DATA / "spot_assay_cy5_quantification.csv"
+OUT_PNG = FIGURES / "figS_cy5_rois.png"
+MEDIA_PNG = FIGURES / "PhaeoSpotROIs.png"
+
+ROI_RADIUS_PX = 48
+VMIN_AU = 100.0
+VMAX_AU = 35000.0
+
+LAYOUT = [
+    (
+        "F/2",
+        "F/2",
+        [
+            ("f2429p1cy5.tif", 1),
+            ("f2429p2cy5.tif", 2),
+            ("f2429pcy5.tif", 3),
+        ],
+    ),
+    (
+        "F/2 + peptone + YE",
+        "F/2 + peptone + yeast extract",
+        [
+            ("fpy429p1cy5.tif", 1),
+            ("fpy429p2cy5.tif", 2),
+        ],
+    ),
+    (
+        "Marine Broth",
+        "Marine Broth",
+        [
+            ("mb429p1cy5.tif", 1),
+            ("mb429p2cy5.tif", 2),
+            ("mb429p3cy5.tif", 3),
+        ],
+    ),
+]
+
+
+def _load_cy5(path: Path) -> np.ndarray:
+    image = tifffile.imread(path)
+    if image.ndim == 3:
+        image = image[..., 0]
+    return image.astype(np.float32)
+
+
+def _centers_from_csv(df: pd.DataFrame, medium: str, plate: int) -> np.ndarray:
+    sub = df[(df.medium == medium) & (df.plate == plate)]
+    sub = sub.sort_values(["strain", "dilution_step"])
+    return sub[["roi_center_y", "roi_center_x"]].to_numpy(dtype=float)
+
+
+def plot(tiff_dir: Path) -> None:
+    setup_style()
+    df = pd.read_csv(SPOT_CSV)
+
+    fig_w = 11.2
+    fig_h = 10.8
+    fig = plt.figure(figsize=(fig_w, fig_h))
+
+    left_x = 0.03
+    right_x = 0.97
+    total_w = right_x - left_x
+    col_gap = 0.035
+    col_w = (total_w - 2 * col_gap) / 3.0
+
+    row_h = 0.275
+    row_ys = [0.665, 0.350, 0.035]
+
+    for r, (short_label, medium, plates) in enumerate(LAYOUT):
+        n_cols = len(plates)
+        row_span = n_cols * col_w + (n_cols - 1) * col_gap
+        start_x = left_x + (total_w - row_span) / 2.0
+        y0 = row_ys[r]
+        for c, (tiff_name, plate) in enumerate(plates):
+            x0 = start_x + c * (col_w + col_gap)
+            ax = fig.add_axes([x0, y0, col_w, row_h])
+            tif_path = resolve_raw_path(tiff_name, tiff_dir)
+            if not tif_path.exists():
+                raise FileNotFoundError(
+                    f"Missing Cy5 plate scan {tiff_name} in {tiff_dir}. "
+                    "Download the BioImage Archive spot_assay_plates_azure600 files into data/raw/ "
+                    "or pass the folder path to scripts/01_plot_cy5_roi_supplement.py."
+                )
+            image = _load_cy5(tif_path)
+            ax.imshow(
+                image,
+                cmap="gray",
+                vmin=VMIN_AU,
+                vmax=VMAX_AU,
+                origin="upper",
+            )
+            centers = _centers_from_csv(df, medium, plate)
+            for y, x in centers:
+                ax.add_patch(
+                    Circle(
+                        (x, y),
+                        ROI_RADIUS_PX,
+                        fill=False,
+                        edgecolor="#f7b846",
+                        linewidth=0.65,
+                    )
+                )
+            ax.set_title(f"{short_label}, plate {plate}", fontsize=9.5, pad=5)
+            ax.set_xticks([])
+            ax.set_yticks([])
+            for spine in ax.spines.values():
+                spine.set_visible(False)
+
+    fig.suptitle(
+        "Colony Cy5 scans with quantification ROIs "
+        f"(48-pixel radius; fixed display {int(VMIN_AU):,}\u2013{int(VMAX_AU):,} AU)",
+        fontsize=11,
+        y=0.982,
+    )
+    save_untemplated(OUT_PNG, aliases=(MEDIA_PNG,))
+    print(f"wrote {OUT_PNG} and {MEDIA_PNG}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "tiff_dir",
+        nargs="?",
+        default=Path(os.environ.get("PHAEO_TIFF_DIR", RAW)),
+        type=Path,
+        help="Folder containing the eight Azure 600 Cy5 TIFFs (default: data/raw/)",
+    )
+    args = parser.parse_args()
+    plot(args.tiff_dir)
+
+
+if __name__ == "__main__":
+    main()
