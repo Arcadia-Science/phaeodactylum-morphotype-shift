@@ -32,7 +32,6 @@ TABLE_DATA = DATA / "chlorophyll_chloroplast_by_shape.csv"
 CROPS_NPZ = DATA / "fig2_representative_crops.npz"
 OUT_PNG = FIGURES / "fig2_chlorophyll_by_shape.png"
 PUB_PNG = FIGURES / "PhaeoChlorophyll.png"
-LEGACY_PNG = FIGURES / "fig_chlorophyll_by_shape_chloroplast.png"
 
 CY5_VMIN = 400.0
 CY5_VMAX = 13500.0
@@ -236,11 +235,15 @@ def plot(objects: pd.DataFrame) -> None:
             [f"F/2\nn = {counts[0]}", f"+ peptone/YE\nn = {counts[1]}"],
             fontsize=10,
         )
-        ax.tick_params(axis="y", labelsize=10)
         ax.set_xlim(-0.65, 1.65)
         ax.set_ylim(0.35, max(ymax, bar_y + 0.18))
-        apc.mpl.style_plot(ax, monospaced_axes="y", categorical_axes="x")
+        ax.set_yticks([0.5, 1.0, 1.5, 2.0])
         if idx == 0:
+            ax.set_ylabel(
+                "Chloroplast Cy5 intensity\n(relative to the F/2 median)",
+                fontsize=11.5,
+                labelpad=8,
+            )
             ax.text(
                 -0.34,
                 1.05,
@@ -251,10 +254,9 @@ def plot(objects: pd.DataFrame) -> None:
                 va="bottom",
                 ha="left",
             )
-
-    axes[0].set_ylabel(
-        "Chloroplast Cy5 intensity\n(relative to the F/2 median)", fontsize=11.5, labelpad=8
-    )
+        apc.mpl.style_plot(ax, monospaced_axes="y", categorical_axes="x")
+        if idx > 0:
+            plt.setp(ax.get_yticklabels(), visible=False)
 
     axes[1].legend(
         handles=[
@@ -275,8 +277,8 @@ def plot(objects: pd.DataFrame) -> None:
         ncol=2,
         fontsize=10.5,
     )
-    save_untemplated(OUT_PNG, aliases=(PUB_PNG, LEGACY_PNG))
-    print("wrote", OUT_PNG, PUB_PNG, "and", LEGACY_PNG)
+    save_untemplated(OUT_PNG, aliases=(PUB_PNG,))
+    print("wrote", OUT_PNG, "and", PUB_PNG)
 
 
 def main() -> None:

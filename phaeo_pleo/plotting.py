@@ -10,9 +10,28 @@ import arcadia_pycolor as apc
 import matplotlib.pyplot as plt
 
 
+FONTS_DIR = Path(__file__).resolve().parent / "fonts"
+
+
 def setup_style() -> None:
-    fonts = Path("/tmp/arcadia-fonts")
-    apc.mpl.setup(font_dirpath=str(fonts) if fonts.exists() else None)
+    """Load Arcadia colors, Atkinson Hyperlegible Next/Mono fonts, and print styles."""
+    import matplotlib.font_manager as font_manager
+
+    font_dirs = [FONTS_DIR, Path.home() / "Library" / "Fonts", Path("/tmp/arcadia-fonts")]
+    chosen_dir = next((d for d in font_dirs if d.is_dir() and any(d.glob("Atkinson*.ttf"))), None)
+    apc.mpl.setup(font_dirpath=str(chosen_dir) if chosen_dir is not None else None)
+    if chosen_dir is not None:
+        for ttf in sorted(chosen_dir.glob("Atkinson*.ttf")):
+            font_manager.fontManager.addfont(str(ttf))
+    plt.rcParams["font.family"] = "sans-serif"
+    plt.rcParams["font.sans-serif"] = ["Atkinson Hyperlegible Next"]
+    plt.rcParams["font.monospace"] = ["Atkinson Hyperlegible Mono"]
+    plt.rcParams["mathtext.fontset"] = "custom"
+    plt.rcParams["mathtext.rm"] = "Atkinson Hyperlegible Next"
+    plt.rcParams["mathtext.it"] = "Atkinson Hyperlegible Next:italic"
+    plt.rcParams["mathtext.bf"] = "Atkinson Hyperlegible Next:bold"
+    plt.rcParams["mathtext.sf"] = "Atkinson Hyperlegible Next"
+    plt.rcParams["mathtext.tt"] = "Atkinson Hyperlegible Mono"
 
 
 def save_untemplated(path: Path, aliases: tuple[Path, ...] = ()) -> None:
