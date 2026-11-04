@@ -151,14 +151,13 @@ def plot() -> None:
         ax.set_xticklabels(DILUTIONS, rotation=35, ha="right", fontsize=9.5)
         ax.set_xlim(-0.35, 5.35)
         ax.set_ylim(-1.0, 26.0)
-        ax.tick_params(axis="y", labelsize=10)
+        ax.set_yticks([0, 5, 10, 15, 20, 25])
         ax.set_title(
             "F/2" if c_idx == 0 else ("+ peptone/YE" if c_idx == 1 else "Marine Broth"),
             fontsize=11,
             fontweight="bold",
             pad=5,
         )
-        apc.mpl.style_plot(ax, monospaced_axes="y", categorical_axes="x")
         if c_idx == 0:
             ax.set_ylabel(
                 "Mean colony Cy5 intensity\n(\u00d710\u00b3 AU)",
@@ -175,6 +174,9 @@ def plot() -> None:
                 va="bottom",
                 ha="left",
             )
+        apc.mpl.style_plot(ax, monospaced_axes="y", categorical_axes="x")
+        if c_idx > 0:
+            plt.setp(ax.get_yticklabels(), visible=False)
 
     # Strain legend under the curves
     fig.legend(

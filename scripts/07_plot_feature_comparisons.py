@@ -77,9 +77,9 @@ def _draw_panel(
     ax.set_ylabel(ylabel)
     if title:
         ax.set_title(title)
-    apc.mpl.style_plot(ax, monospaced_axes="y", categorical_axes="x")
     low, _high = ax.get_ylim()
     ax.set_ylim(low, bar_high + span * 0.20)
+    apc.mpl.style_plot(ax, monospaced_axes="y", categorical_axes="x")
 
 
 def log_shape_stats(cells: pd.DataFrame, shape: str) -> None:
