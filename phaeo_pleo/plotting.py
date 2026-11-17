@@ -9,7 +9,6 @@ matplotlib.use("Agg")
 import arcadia_pycolor as apc
 import matplotlib.pyplot as plt
 
-
 FONTS_DIR = Path(__file__).resolve().parent / "fonts"
 
 
@@ -17,7 +16,7 @@ def setup_style() -> None:
     """Load Arcadia colors, Atkinson Hyperlegible Next/Mono fonts, and print styles."""
     import matplotlib.font_manager as font_manager
 
-    font_dirs = [FONTS_DIR, Path.home() / "Library" / "Fonts", Path("/tmp/arcadia-fonts")]
+    font_dirs = [FONTS_DIR, Path.home() / "Library" / "Fonts"]
     chosen_dir = next((d for d in font_dirs if d.is_dir() and any(d.glob("Atkinson*.ttf"))), None)
     apc.mpl.setup(font_dirpath=str(chosen_dir) if chosen_dir is not None else None)
     if chosen_dir is not None:
