@@ -42,7 +42,6 @@ ASPECT_LIMITS = (0.9, 6.5)
 SOLIDITY_LIMITS = (0.45, 1.0)
 
 OUT_PNG = FIGURES / "fig3_shape_clusters.png"
-MEDIA_PNG = FIGURES / "PhaeoShape.png"
 
 GALLERY = {
     "oval-like": [
@@ -396,8 +395,8 @@ def main() -> None:
 
     drawn = draw_mask_markers(scatter, cells, outlines)
     print(f"panel B: {len(cells)} cells, {drawn} drawn as their own mask outline")
-    save_untemplated(OUT_PNG, aliases=(MEDIA_PNG,))
-    print("wrote", OUT_PNG, "and", MEDIA_PNG)
+    save_untemplated(OUT_PNG)
+    print(f"wrote {OUT_PNG} and {OUT_PNG.with_suffix('.svg')}")
 
 
 if __name__ == "__main__":

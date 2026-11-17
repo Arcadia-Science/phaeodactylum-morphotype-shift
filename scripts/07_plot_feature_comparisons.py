@@ -25,7 +25,6 @@ PANELS = [
 ]
 MEDIUM_COLORS = {MEDIA[0]: apc.aegean, MEDIA[1]: apc.amber}
 COMBINED_FILE = FIGURES / "fig4_features_by_shape_and_medium.png"
-MEDIA_PNG = FIGURES / "PhaeoFeatures.png"
 
 
 def _format_p(p: float) -> str:
@@ -142,8 +141,8 @@ def plot_combined(cells: pd.DataFrame) -> None:
         loc="outside lower center",
         ncol=2,
     )
-    save_untemplated(COMBINED_FILE, aliases=(MEDIA_PNG,))
-    print("wrote", COMBINED_FILE, "and", MEDIA_PNG)
+    save_untemplated(COMBINED_FILE)
+    print(f"wrote {COMBINED_FILE} and {COMBINED_FILE.with_suffix('.svg')}")
 
 
 def main() -> None:

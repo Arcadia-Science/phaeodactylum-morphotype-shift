@@ -5,7 +5,7 @@
 
 ## Purpose
 
-This repository accompanies the Arcadia Science pub "[Peptone and yeast extract shift morphotype balance in *Phaeodactylum tricornutum*](https://thestacks.org/publications/observation-phaeodactylum-morphotype-shift)" *(DOI pending)*. It contains the analysis code, processed data tables, figure caches, and BioImage Archive file manifests for our observation on *Phaeodactylum tricornutum* grown on F/2 agar, F/2 agar supplemented with 0.5% proteose peptone and 0.1% yeast extract, and Marine Broth 2216 agar, following up on our companion observation "[Morphological transformation of *Chlamydomonas smithii* grown in Marine Broth medium](https://doi.org/10.57844/arcadia-q58n-51bk)."
+This repository accompanies the Arcadia Science pub "[Peptone and yeast extract shift morphotype balance in *Phaeodactylum tricornutum*](https://thestacks.org/publications/observation-phaeodactylum-morphotype-shift)" *(DOI pending)*. It contains the analysis code and processed data tables for our observation on *Phaeodactylum tricornutum* grown on F/2 agar, F/2 agar supplemented with 0.5% proteose peptone and 0.1% yeast extract, and Marine Broth 2216 agar, following up on our companion observation "[Morphological transformation of *Chlamydomonas smithii* grown in Marine Broth medium](https://doi.org/10.57844/arcadia-q58n-51bk)."
 
 The codebase covers two experiments:
 
@@ -35,21 +35,19 @@ pip install -e ".[segmentation]"
 ```text
 2026-phaeo-pleo/
 ├── data/
-│   ├── bioimage_archive/              # File-level TSV manifests for BioImage Archive
 │   ├── shape/
-│   │   ├── cell_clusters.csv          # 436 filtered Cellpose-SAM masks and descriptors
-│   │   ├── cell_outlines.npz          # Normalized cell contours for Figure 3B
-│   │   └── cluster_crops.npy          # Example mask silhouettes for Figure 3A
+│   │   ├── cell_clusters.csv              # 436 filtered Cellpose-SAM masks and descriptors
+│   │   ├── cell_outlines.npz              # Normalized cell contours for Figure 3B
+│   │   └── cluster_crops.npy              # Example mask silhouettes for Figure 3A
 │   ├── chlorophyll_per_cell_original.csv  # 210 Cy5-segmented chloroplasts (Figure 2)
-│   ├── fig1_plate_photos.npz          # Cropped RGB plate photographs (Figure 1A)
-│   ├── hand_counts.csv                # Manual field tallies of 537 cells (Table 1, Figure 3D)
+│   ├── fig1_plate_photos.npz              # Cropped RGB plate photographs (Figure 1A)
+│   ├── hand_counts.csv                    # Manual field tallies of 537 cells (Table 1, Figure 3D)
 │   ├── spot_assay_cy5_quantification.csv  # Colony Cy5 intensity across 192 spots (Figure 1B)
-│   └── three_armed_review.csv         # Visual curation leaving 424 single cells (Figures 3, 4)
+│   └── three_armed_review.csv             # Visual curation leaving 424 single cells (Figures 3, 4)
 ├── envs/
-│   └── dev.yml                        # Conda environment specification
-├── figures/                           # Script-generated 300 DPI PNG and editable SVG plots
-├── phaeo_pleo/                        # Shared configuration, shape metrics, labels, and styling
-├── scripts/                           # Numbered data, segmentation, stats, and figure scripts
+│   └── dev.yml                            # Conda environment specification
+├── phaeo_pleo/                            # Shared configuration, shape metrics, labels, and styling
+├── scripts/                               # Numbered data, segmentation, stats, and figure scripts
 ├── LICENSE
 ├── Makefile
 ├── README.md
@@ -68,15 +66,15 @@ python scripts/07_plot_feature_comparisons.py
 python scripts/05_hand_counts.py
 ```
 
-Each plotting script saves a descriptive filename alongside its publication media alias in `figures/` (both 300 DPI PNG and editable SVG, using the bundled Atkinson Hyperlegible Next and Mono fonts in `phaeo_pleo/fonts/`):
+Each plotting script writes a 300 DPI PNG and an editable SVG to `figures/` (gitignored, alongside `results/`):
 
-- `scripts/01_plot_fig1_spotassay.py` → `figures/fig1_spotassay.{png,svg}` and `figures/PhaeoSpots.{png,svg}` (Figure 1: representative Day-8 RGB plate photographs and background-subtracted mean colony Cy5 intensity across the six-step dilution series).
-- `scripts/06_chlorophyll_per_cell.py` → `figures/fig2_chlorophyll_by_shape.{png,svg}` and `figures/PhaeoChlorophyll.{png,svg}` (Figure 2: mean Cy5 chlorophyll intensity of the 210 chloroplasts segmented on the Cy5 channel alone — 131 on F/2 and 79 on supplemented F/2, 5–15 μm equivalent diameter — normalized to the F/2 median).
-- `scripts/04_plot_fig3_shape_clusters.py` → `figures/fig3_shape_clusters.{png,svg}` and `figures/PhaeoShape.{png,svg}` (Figure 3: example Cellpose-SAM mask silhouettes, solidity vs. aspect ratio across the 424 single cells with marginal kernel density curves by medium, and segmented vs. hand-counted morphotype proportions).
-- `scripts/07_plot_feature_comparisons.py` → `figures/fig4_features_by_shape_and_medium.{png,svg}` and `figures/PhaeoFeatures.{png,svg}` (Figure 4: 3 × 3 comparison of cell area, minor-axis width, and circularity between F/2 and supplemented F/2 within oval-like, fusiform-like, and triradiate cells).
+- `scripts/01_plot_fig1_spotassay.py` → `figures/fig1_spotassay.{png,svg}` (Figure 1: representative Day-8 RGB plate photographs and background-subtracted mean colony Cy5 intensity across the six-step dilution series).
+- `scripts/06_chlorophyll_per_cell.py` → `figures/fig2_chlorophyll.{png,svg}` (Figure 2: mean Cy5 chlorophyll intensity of the 210 chloroplasts segmented on the Cy5 channel alone — 131 on F/2 and 79 on supplemented F/2, 5–15 μm equivalent diameter — normalized to the F/2 median).
+- `scripts/04_plot_fig3_shape_clusters.py` → `figures/fig3_shape_clusters.{png,svg}` (Figure 3: example Cellpose-SAM mask silhouettes, solidity vs. aspect ratio across the 424 single cells with marginal kernel density curves by medium, and segmented vs. hand-counted morphotype proportions).
+- `scripts/07_plot_feature_comparisons.py` → `figures/fig4_features_by_shape_and_medium.{png,svg}` (Figure 4: 3 × 3 comparison of cell area, minor-axis width, and circularity between F/2 and supplemented F/2 within oval-like, fusiform-like, and triradiate cells).
 - `scripts/05_hand_counts.py` → `results/table1_hand_counts.csv` (Table 1 summary and chi-square test across the 537 hand-counted cells).
 
-For the published versions of Figures 1–4, we styled the SVG outputs from these scripts in Adobe Illustrator to add the morphotype schematic in Figure 3A, morphotype icons in Figure 4, and final publication color palettes and headers. Supplemental Figure 1 (`figures/PhaeoSpotROIs.{png,svg}`) comes directly from `scripts/01_plot_cy5_roi_supplement.py`.
+The published versions of Figures 1–4 were laid out and styled in Adobe Illustrator from these SVG panels (adding the morphotype diagram in Figure 3A, morphotype icons in Figure 4, and publication color palettes and headers).
 
 Because all imaged fields for a medium come from one well of one culture (*N* = 1), the two-sided Mann–Whitney *U* *p*-values in Figures 2 and 4 and the chi-square test in `scripts/05_hand_counts.py` describe separation among cells or chloroplasts within those wells rather than replication across independent cultures.
 
@@ -104,17 +102,17 @@ python scripts/02_segment_cells.py
 python scripts/03_cluster_morphotypes.py
 ```
 
-- `scripts/01_plot_cy5_roi_supplement.py` writes `figures/figS_cy5_rois.{png,svg}` and `figures/PhaeoSpotROIs.{png,svg}` (all eight quantified Day-8 Cy5 plate scans shown at a shared 100–35,000 AU display range with 48-pixel radius circular ROIs overlaid).
+- `scripts/01_plot_cy5_roi_supplement.py` writes `figures/figS1_cy5_rois.{png,svg}` (all eight quantified Day-8 Cy5 plate scans shown at a shared 100–35,000 AU display range with 48-pixel radius circular ROIs overlaid).
 - `scripts/02_segment_cells.py` writes integer label TIFF files and contour overlay JPEG files to `results/masks/`.
 - `scripts/03_cluster_morphotypes.py` filters debris (under 2.2 μm minor-axis width or 300 px area) and multi-cell clumps (over 7.0 μm maximum inscribed-disc thickness) and writes `results/cell_clusters.csv`, `results/cell_outlines.npz`, and `results/cluster_crops.npy`.
 
 ## Data availability
 
-All raw and processed imaging datasets underlying the pub are being deposited in the **BioImage Archive** under accession `S-BIADXXXX` *(pending)* (`https://www.ebi.ac.uk/biostudies/bioimages/studies/S-BIADXXXX`, DOI `10.6019/S-BIADXXXX`). File-level metadata manifests for the three study components are in `data/bioimage_archive/`:
+All raw and processed imaging datasets underlying the pub are being deposited in the **BioImage Archive** under accession `S-BIADXXXX` *(pending)* (`https://www.ebi.ac.uk/biostudies/bioimages/studies/S-BIADXXXX`, DOI `10.6019/S-BIADXXXX`), organized into three study components:
 
-1. **`spot_assay_plates_azure600`** (`file-list_spot_assay_plates_azure600.tsv`): Eight Day-8 true-color RGB plate photographs, eight quantified 16-bit Cy5 chlorophyll fluorescence plate scans, and `spot_assay_cy5_quantification.csv` (three plates each for F/2 and Marine Broth 2216; two plates for supplemented F/2 because `fpy429p3cy5.tif` is a shifted duplicate scan of plate 1 and is excluded).
-2. **`brightfield_morphology_time_series`** (`file-list_brightfield_morphology_time_series.tsv`): Nine 10-frame brightfield ND2 time series (`2304 × 2304` px, `0.1625 μm/px`; four fields on F/2 and five on supplemented F/2), frame-0 Cellpose-SAM label masks and contour overlays, `cell_clusters.csv`, `hand_counts.csv`, and `three_armed_review.csv`.
-3. **`chlorophyll_cy5_two_channel_snapshots`** (`file-list_chlorophyll_cy5_two_channel_snapshots.tsv`): Eight two-channel (Cy5 chlorophyll autofluorescence and monochrome brightfield) ND2 snapshots (`2304 × 2304` px, `0.1625 μm/px`; four fields per medium) and `chlorophyll_per_cell_original.csv` (*n* = 210 segmented chloroplasts).
+1. **`spot_assay_plates_azure600`:** Eight Day-8 true-color RGB plate photographs, eight quantified 16-bit Cy5 chlorophyll fluorescence plate scans, and `spot_assay_cy5_quantification.csv` (three plates each for F/2 and Marine Broth 2216; two plates for supplemented F/2 because `fpy429p3cy5.tif` is a shifted duplicate scan of plate 1 and is excluded).
+2. **`brightfield_morphology_time_series`:** Nine 10-frame brightfield ND2 time series (`2304 × 2304` px, `0.1625 μm/px`; four fields on F/2 and five on supplemented F/2), frame-0 Cellpose-SAM label masks and contour overlays, `cell_clusters.csv`, `hand_counts.csv`, and `three_armed_review.csv`.
+3. **`chlorophyll_cy5_two_channel_snapshots`:** Eight two-channel (Cy5 chlorophyll autofluorescence and monochrome brightfield) ND2 snapshots (`2304 × 2304` px, `0.1625 μm/px`; four fields per medium) and `chlorophyll_per_cell_original.csv` (*n* = 210 segmented chloroplasts).
 
 The BioImage Archive replaces `+` with `_plus_` in filenames (for example, `105518_F2_plus_Peptone_YeastExtract_SW_001.nd2`); `phaeo_pleo.config.resolve_raw_path` resolves both naming conventions automatically.
 
