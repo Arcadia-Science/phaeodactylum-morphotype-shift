@@ -10,7 +10,7 @@ dependencies:
   - jupyter
   - awscli
   - pip:
-      - arcadia-pycolor>=0.6.5
+      - arcadia-pycolor>=0.7.2
       - matplotlib>=3.8
       - nd2>=0.10.3
       - numpy>=1.26

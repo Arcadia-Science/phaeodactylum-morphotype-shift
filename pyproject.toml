@@ -3,10 +3,10 @@ name = "phaeo-pleo"
 description = "Analysis for the Phaeodactylum tricornutum organic-supplement observation"
 version = "0.0.0"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.11"
 license = { file = "LICENSE" }
 dependencies = [
-    "arcadia-pycolor>=0.6.5",
+    "arcadia-pycolor>=0.7.2",
     "matplotlib>=3.8",
     "nd2>=0.10.3",
     "numpy>=1.26",
