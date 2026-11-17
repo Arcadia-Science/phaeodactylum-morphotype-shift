@@ -17,8 +17,7 @@ from phaeo_pleo.plotting import save_untemplated, setup_style
 
 COLORS = {MEDIA[0]: apc.aegean, MEDIA[1]: apc.amber}
 TABLE_DATA = DATA / "chlorophyll_per_cell_original.csv"
-OUT_PNG = FIGURES / "fig2_chlorophyll_by_shape.png"
-PUB_PNG = FIGURES / "PhaeoChlorophyll.png"
+OUT_PNG = FIGURES / "fig2_chlorophyll.png"
 TICKS = ("F/2", "F/2 + peptone\n+ yeast extract")
 
 
@@ -71,8 +70,8 @@ def plot(objects: pd.DataFrame) -> None:
     ax.set_ylim(0.35, bar_high + span * 0.16)
     ax.set_ylabel("Chloroplast Cy5 intensity\n(relative to the F/2 median)")
     apc.mpl.style_plot(ax, monospaced_axes="y", categorical_axes="x")
-    save_untemplated(OUT_PNG, aliases=(PUB_PNG,))
-    print("wrote", OUT_PNG, "and", PUB_PNG)
+    save_untemplated(OUT_PNG)
+    print(f"wrote {OUT_PNG} and {OUT_PNG.with_suffix('.svg')}")
 
 
 def main() -> None:

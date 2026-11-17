@@ -84,5 +84,6 @@ venv/
 work/
 data/raw
 data/original_masks/
+figures/
 results/
 *_Review.pdf

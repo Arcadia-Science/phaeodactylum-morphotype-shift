@@ -39,7 +39,6 @@ STRAIN_MARKERS = {
 PLATES_NPZ = DATA / "fig1_plate_photos.npz"
 SPOT_CSV = DATA / "spot_assay_cy5_quantification.csv"
 OUT_PNG = FIGURES / "fig1_spotassay.png"
-MEDIA_PNG = FIGURES / "PhaeoSpots.png"
 
 
 def _ensure_plate_photos() -> dict[str, np.ndarray]:
@@ -199,8 +198,8 @@ def plot() -> None:
         fontsize=10,
     )
 
-    save_untemplated(OUT_PNG, aliases=(MEDIA_PNG,))
-    print("wrote", OUT_PNG, "and", MEDIA_PNG)
+    save_untemplated(OUT_PNG)
+    print(f"wrote {OUT_PNG} and {OUT_PNG.with_suffix('.svg')}")
 
 
 if __name__ == "__main__":

@@ -23,8 +23,7 @@ from phaeo_pleo.config import DATA, FIGURES, RAW, resolve_raw_path
 from phaeo_pleo.plotting import save_untemplated, setup_style
 
 SPOT_CSV = DATA / "spot_assay_cy5_quantification.csv"
-OUT_PNG = FIGURES / "figS_cy5_rois.png"
-MEDIA_PNG = FIGURES / "PhaeoSpotROIs.png"
+OUT_PNG = FIGURES / "figS1_cy5_rois.png"
 
 ROI_RADIUS_PX = 48
 VMIN_AU = 100.0
@@ -136,8 +135,8 @@ def plot(tiff_dir: Path) -> None:
         fontsize=11,
         y=0.982,
     )
-    save_untemplated(OUT_PNG, aliases=(MEDIA_PNG,))
-    print(f"wrote {OUT_PNG} and {MEDIA_PNG}")
+    save_untemplated(OUT_PNG)
+    print(f"wrote {OUT_PNG} and {OUT_PNG.with_suffix('.svg')}")
 
 
 def main() -> None:
