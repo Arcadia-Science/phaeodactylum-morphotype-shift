@@ -23,7 +23,7 @@ from phaeo_pleo.config import DATA, FIGURES, RAW, resolve_raw_path
 from phaeo_pleo.plotting import save_untemplated, setup_style
 
 SPOT_CSV = DATA / "spot_assay_cy5_quantification.csv"
-OUT_PNG = FIGURES / "figS1_cy5_rois.png"
+OUT_PNG = FIGURES / "supp1_spot_rois.png"
 
 ROI_RADIUS_PX = 48
 VMIN_AU = 100.0
@@ -102,7 +102,7 @@ def plot(tiff_dir: Path) -> None:
                 raise FileNotFoundError(
                     f"Missing Cy5 plate scan {tiff_name} in {tiff_dir}. "
                     "Download the BioImage Archive spot_assay_plates_azure600 files into data/raw/ "
-                    "or pass the folder path to scripts/01_plot_cy5_roi_supplement.py."
+                    "or pass the folder path to scripts/plotting/plot_supp1_spot_rois.py."
                 )
             image = _load_cy5(tif_path)
             ax.imshow(

@@ -24,7 +24,7 @@ PANELS = [
     ("primary_circularity", "Circularity (4\u03c0\u00b7area / perimeter\u00b2)"),
 ]
 MEDIUM_COLORS = {MEDIA[0]: apc.aegean, MEDIA[1]: apc.amber}
-COMBINED_FILE = FIGURES / "fig4_features_by_shape_and_medium.png"
+COMBINED_FILE = FIGURES / "fig4_cell_dimensions.png"
 
 
 def _format_p(p: float) -> str:

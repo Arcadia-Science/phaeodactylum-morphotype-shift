@@ -1,9 +1,8 @@
 """Table 1: hand counts of oval, fusiform, and triradiate cells, with a chi-square test.
 
 The per-field tallies in data/hand_counts.csv were made by eye on the same nine brightfield
-fields that scripts/02_segment_cells.py segments (originally in
-analyze_manual_morpho_counts.ipynb). The chi-square test pools cells across fields and so
-treats every cell as independent.
+fields that scripts/04_segment_brightfield_cells.py segments. The chi-square test pools cells
+across fields and so treats every cell as independent.
 """
 
 import pandas as pd

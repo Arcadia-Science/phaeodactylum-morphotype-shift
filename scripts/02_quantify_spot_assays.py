@@ -19,7 +19,7 @@ too dim to track, so those plates use a fixed 4 by 6 grid.
 By default, the script looks for the TIFFs in data/raw/ (or data/raw/spot_assay_plates_azure600/).
 You can also pass a custom directory or set PHAEO_TIFF_DIR:
 
-    python scripts/01_quantify_spot_cy5.py [path/to/cy5_tifs]
+    python scripts/02_quantify_spot_assays.py [path/to/cy5_tifs]
 """
 
 from __future__ import annotations
@@ -178,7 +178,7 @@ def quantify(tiff_dir: Path) -> pd.DataFrame:
             raise FileNotFoundError(
                 f"Missing Cy5 plate scan {filename} in {tiff_dir}. "
                 "Download the BioImage Archive spot_assay_plates_azure600 files into data/raw/ "
-                "or pass the folder path to scripts/01_quantify_spot_cy5.py."
+                "or pass the folder path to scripts/02_quantify_spot_assays.py."
             )
         image = tifffile.imread(tif_path)[:, :, 0].astype(np.float32)
         background = float(np.median(image[350:1000, 200:900]))
