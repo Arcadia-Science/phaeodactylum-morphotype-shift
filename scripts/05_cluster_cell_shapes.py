@@ -1,9 +1,9 @@
 """Filter the segmented objects to single cells and cluster them by shape.
 
-Reads the label TIFFs from scripts/02_segment_cells.py, measures every object, drops debris
-(narrower than 2.2 um or under 300 pixels) and clumps (thicker than 7.0 um), clusters the
-remaining cells with k-means on seven standardized shape descriptors, and names the
-clusters from their geometry. Writes:
+Reads the label TIFFs from scripts/04_segment_brightfield_cells.py, measures every object,
+drops debris (narrower than 2.2 um or under 300 pixels) and clumps (thicker than 7.0 um),
+clusters the remaining cells with k-means on seven standardized shape descriptors, and names
+the clusters from their geometry. Writes:
 
     results/cell_clusters.csv      one row per kept cell, with descriptors and cluster
     results/cell_outlines.npz      one normalized outline per cell, for Figure 3B

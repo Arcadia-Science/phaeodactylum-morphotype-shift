@@ -3,8 +3,8 @@
 Writes one label TIFF and one outline overlay per field to results/masks/. Runs on the
 local CPU or Apple-silicon GPU; nine 2304 x 2304 fields take a few minutes.
 
-    python scripts/02_segment_cells.py            # Kraemer and Lane defaults (DoG bandpass on)
-    python scripts/02_segment_cells.py --no-dog   # skip the bandpass
+    python scripts/04_segment_brightfield_cells.py           # DoG bandpass on
+    python scripts/04_segment_brightfield_cells.py --no-dog  # skip the bandpass
 """
 
 import argparse

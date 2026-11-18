@@ -13,23 +13,24 @@ pre-commit:
 
 .PHONY: data
 data:
-	python scripts/01_download_data.py
+	python scripts/01_download_raw_data.py
 
 .PHONY: segment
 segment:
-	python scripts/02_segment_cells.py
+	python scripts/04_segment_brightfield_cells.py
 
 .PHONY: analysis
 analysis:
-	python scripts/03_cluster_morphotypes.py
-	python scripts/05_hand_counts.py
+	python scripts/03_quantify_chloroplast_cy5.py --from-table
+	python scripts/05_cluster_cell_shapes.py
+	python scripts/06_summarize_hand_counts.py
 
 .PHONY: figures
 figures:
-	python scripts/01_plot_fig1_spotassay.py
-	python scripts/06_chlorophyll_per_cell.py
-	python scripts/04_plot_fig3_shape_clusters.py
-	python scripts/07_plot_feature_comparisons.py
+	python scripts/plotting/plot_fig1_spot_assays.py
+	python scripts/plotting/plot_fig2_chloroplast_cy5.py
+	python scripts/plotting/plot_fig3_shape_clusters.py
+	python scripts/plotting/plot_fig4_cell_dimensions.py
 
 .PHONY: all
 all: data segment analysis figures

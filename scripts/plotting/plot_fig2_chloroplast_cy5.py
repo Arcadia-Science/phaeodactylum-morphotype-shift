@@ -16,8 +16,8 @@ from phaeo_pleo.config import DATA, FIGURES, MEDIA
 from phaeo_pleo.plotting import save_untemplated, setup_style
 
 COLORS = {MEDIA[0]: apc.aegean, MEDIA[1]: apc.amber}
-TABLE_DATA = DATA / "chlorophyll_per_cell_original.csv"
-OUT_PNG = FIGURES / "fig2_chlorophyll.png"
+TABLE_DATA = DATA / "chloroplast_cy5_intensity.csv"
+OUT_PNG = FIGURES / "fig2_chloroplast_cy5.png"
 TICKS = ("F/2", "F/2 + peptone\n+ yeast extract")
 
 

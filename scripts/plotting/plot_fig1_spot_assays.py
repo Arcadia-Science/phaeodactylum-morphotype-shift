@@ -8,7 +8,7 @@ CCAP 1055/18 on F/2, F/2 + 0.5% proteose peptone + 0.1% yeast extract, and Marin
 Panel B is the background-subtracted mean Cy5 inside each 48-pixel spot ROI
 (mean ± SEM; n = 3 plates for F/2 and Marine Broth, n = 2 for the supplemented
 medium because the third file is a second scan of the first plate), from
-data/spot_assay_cy5_quantification.csv (scripts/01_quantify_spot_cy5.py).
+data/spot_assay_cy5_quantification.csv (scripts/02_quantify_spot_assays.py).
 """
 
 import arcadia_pycolor as apc
@@ -38,7 +38,7 @@ STRAIN_MARKERS = {
 
 PLATES_NPZ = DATA / "fig1_plate_photos.npz"
 SPOT_CSV = DATA / "spot_assay_cy5_quantification.csv"
-OUT_PNG = FIGURES / "fig1_spotassay.png"
+OUT_PNG = FIGURES / "fig1_spot_assays.png"
 
 
 def _ensure_plate_photos() -> dict[str, np.ndarray]:
