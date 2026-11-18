@@ -1,11 +1,11 @@
 # 2026-phaeo-pleo
 
-[![Arcadia Pub](https://img.shields.io/badge/Arcadia-Pub-596F74.svg)](https://thestacks.org/publications/observation-phaeodactylum-morphotype-shift)
+[![Arcadia Pub](https://img.shields.io/badge/Arcadia-Pub-596F74.svg)](https://doi.org/10.82153/vm8k-0x77)
 [![run with conda](https://img.shields.io/badge/run%20with-conda-3EB049?labelColor=000000&logo=anaconda)](https://docs.conda.io/projects/miniconda/en/latest/)
 
 ## Purpose
 
-This repository accompanies the Arcadia Science pub "[Peptone and yeast extract shift morphotype balance in *Phaeodactylum tricornutum*](https://thestacks.org/publications/observation-phaeodactylum-morphotype-shift)" *(DOI pending)*. It contains the analysis code and processed data tables for our observation on *Phaeodactylum tricornutum* grown on F/2 agar, F/2 agar supplemented with 0.5% proteose peptone and 0.1% yeast extract, and Marine Broth 2216 agar, following up on our companion observation "[Morphological transformation of *Chlamydomonas smithii* grown in Marine Broth medium](https://doi.org/10.57844/arcadia-q58n-51bk)."
+This repository accompanies the Arcadia Science pub "[Peptone and yeast extract shift morphotype balance in *Phaeodactylum tricornutum*](https://doi.org/10.82153/vm8k-0x77)." It contains the analysis code and processed data tables for our observation on *Phaeodactylum tricornutum* grown on F/2 agar, F/2 agar supplemented with 0.5% proteose peptone and 0.1% yeast extract, and Marine Broth 2216 agar, following up on our companion observation "[Morphological transformation of *Chlamydomonas smithii* grown in Marine Broth medium](https://doi.org/10.57844/arcadia-q58n-51bk)."
 
 The codebase covers two experiments:
 
@@ -90,11 +90,11 @@ Because all imaged fields for a medium come from one well of one culture (*N* =
 
 ### Re-running from raw image files
 
-Large raw ND2 and TIFF image files aren't tracked in git (`data/raw/` is gitignored). Once the BioImage Archive study is public (or with internal Arcadia S3 credentials), download the raw image files into `data/raw/`:
+Large raw ND2 and TIFF image files aren't tracked in git (`data/raw/` is gitignored). Download the raw image files into `data/raw/` from the BioImage Archive ([S-BIAD4366](https://www.ebi.ac.uk/biostudies/studies/S-BIAD4366)) or from internal Arcadia S3:
 
 ```bash
-# From the BioImage Archive (replace S-BIADXXXX with the assigned accession):
-python scripts/01_download_raw_data.py --source bia --accession S-BIADXXXX
+# From the BioImage Archive (S-BIAD4366, default):
+python scripts/01_download_raw_data.py
 
 # Or from internal Arcadia S3 (requires AWS credentials):
 python scripts/01_download_raw_data.py --source s3
@@ -122,7 +122,7 @@ python scripts/05_cluster_cell_shapes.py
 
 ## Data availability
 
-All raw and processed imaging datasets underlying the pub are being deposited in the **BioImage Archive** under accession `S-BIADXXXX` *(pending)* (`https://www.ebi.ac.uk/biostudies/bioimages/studies/S-BIADXXXX`, DOI `10.6019/S-BIADXXXX`), organized into three study components:
+All raw and processed imaging datasets underlying the pub are available in the **BioImage Archive** under accession [S-BIAD4366](https://www.ebi.ac.uk/biostudies/studies/S-BIAD4366) (DOI: [10.6019/S-BIAD4366](https://doi.org/10.6019/S-BIAD4366)), organized into three study components:
 
 1. **`spot_assay_plates_azure600`:** Eight Day-8 true-color RGB plate photographs, eight quantified 16-bit Cy5 chlorophyll fluorescence plate scans, and `spot_assay_cy5_quantification.csv` (three plates each for F/2 and Marine Broth 2216; two plates for supplemented F/2 because `fpy429p3cy5.tif` is a shifted duplicate scan of plate 1 and is excluded).
 2. **`brightfield_morphology_time_series`:** Nine 10-frame brightfield ND2 time series (`2304 × 2304` px, `0.1625 μm/px`; four fields on F/2 and five on supplemented F/2), frame-0 Cellpose-SAM label masks and contour overlays, `cell_clusters.csv`, `hand_counts.csv`, and `three_armed_review.csv`.
