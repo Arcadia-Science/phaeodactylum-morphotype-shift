@@ -1,11 +1,11 @@
 """Download the raw ND2 and TIFF imaging datasets into data/raw/.
 
 Supports two sources:
-1. BioImage Archive HTTP download (--source bia, default once accession S-BIADXXXX is live
-   at https://www.ebi.ac.uk/biostudies/bioimages/studies/S-BIADXXXX). Because the BioImage
-   Archive sanitizes '+' in filenames to '_plus_', downloaded files are saved under both the
-   canonical repository filename ('105518_F2+Peptone_YeastExtract_...') and a symlink with
-   the BioImage Archive filename ('105518_F2_plus_Peptone_YeastExtract_...').
+1. BioImage Archive HTTP download (--source bia, default; accession S-BIAD4366 at
+   https://www.ebi.ac.uk/biostudies/studies/S-BIAD4366, DOI 10.6019/S-BIAD4366). Because the
+   BioImage Archive sanitizes '+' in filenames to '_plus_', downloaded files are saved under
+   both the canonical repository filename ('105518_F2+Peptone_YeastExtract_...') and a symlink
+   with the BioImage Archive filename ('105518_F2_plus_Peptone_YeastExtract_...').
 2. Internal Arcadia S3 bucket (--source s3), which requires AWS credentials with read access
    to s3://arcadia-microscopy-data.
 """
@@ -19,7 +19,6 @@ from pathlib import Path
 from phaeo_pleo.config import (
     BIA_ACCESSION,
     BIA_FILES_URL,
-    BIA_STUDY_URL,
     CY5_FIELDS,
     DATA,
     FIELDS,
@@ -76,13 +75,6 @@ def download_from_s3() -> None:
 
 
 def download_from_bia(accession: str) -> None:
-    if accession == "S-BIADXXXX":
-        raise SystemExit(
-            f"BioImage Archive accession is still set to placeholder '{accession}' "
-            f"({BIA_STUDY_URL}).\nPass --accession S-BIAD<number> once assigned, "
-            "or use --source s3 with Arcadia AWS credentials.\nAll processed CSVs and "
-            "figure caches required to run the figure scripts are already in data/."
-        )
     base_url = BIA_FILES_URL.replace(BIA_ACCESSION, accession)
     for tif in (*SPOT_ASSAY_RGB_TIFS, *SPOT_ASSAY_CY5_TIFS):
         url = f"{base_url}/spot_assay_plates_azure600/{tif}"

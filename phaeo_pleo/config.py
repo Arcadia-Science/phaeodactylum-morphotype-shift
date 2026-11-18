@@ -9,9 +9,9 @@ RAW = Path(os.environ.get("PHAEO_RAW_DIR", DATA / "raw"))
 RESULTS = ROOT / "results"
 FIGURES = ROOT / "figures"
 
-# BioImage Archive accession (replace S-BIADXXXX once assigned by EBI BioStudies).
-BIA_ACCESSION = os.environ.get("PHAEO_BIA_ACCESSION", "S-BIADXXXX")
-BIA_STUDY_URL = f"https://www.ebi.ac.uk/biostudies/bioimages/studies/{BIA_ACCESSION}"
+# BioImage Archive study S-BIAD4366 (DOI: 10.6019/S-BIAD4366).
+BIA_ACCESSION = os.environ.get("PHAEO_BIA_ACCESSION", "S-BIAD4366")
+BIA_STUDY_URL = f"https://www.ebi.ac.uk/biostudies/studies/{BIA_ACCESSION}"
 BIA_FILES_URL = f"https://www.ebi.ac.uk/biostudies/files/{BIA_ACCESSION}"
 
 # Raw ND2 files for the 7 May 2024 imaging session (Nikon Ti2-E with CSU-W1 SoRa).
