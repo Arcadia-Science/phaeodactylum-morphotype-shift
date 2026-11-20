@@ -36,7 +36,8 @@ pip install -e ".[segmentation]"
 2026-phaeo-pleo/
 ├── data/
 │   ├── shape/
-│   │   ├── cell_clusters.csv              # 436 filtered Cellpose-SAM masks and descriptors
+│   │   ├── cell_clusters.csv              # 436 pre-QC Cellpose-SAM masks and raw k-means clusters
+│   │   ├── cell_clusters_postQC.csv       # 424 post-QC single cells with final shape labels (Figures 3, 4)
 │   │   ├── cell_outlines.npz              # Normalized cell contours for Figure 3B
 │   │   └── cluster_crops.npy              # Example mask silhouettes for Figure 3A
 │   ├── chloroplast_cy5_intensity.csv      # 210 Cy5-segmented chloroplasts (Figure 2)
@@ -65,6 +66,8 @@ pip install -e ".[segmentation]"
 ├── README.md
 └── pyproject.toml
 ```
+
+In `data/shape/`, `cell_clusters.csv` is the pre-QC 436-row table with raw *k*-means cluster assignments (`morphotype`), while `cell_clusters_postQC.csv` is the post-QC 424-row table used in Figures 3 and 4 — with the 12 excluded multi-cell or non-cell masks removed and the final curated `shape` column (`oval-like`, `fusiform-like`, `triradiate`) applied by `phaeo_pleo.labels.load_kept()`. You can regenerate `data/shape/cell_clusters_postQC.csv` from `data/shape/cell_clusters.csv` with `python scripts/05_cluster_cell_shapes.py --from-table`.
 
 ## Reproducing the analysis and figures
 
@@ -118,7 +121,7 @@ python scripts/05_cluster_cell_shapes.py
 - `scripts/plotting/plot_supp1_spot_rois.py` writes `figures/supp1_spot_rois.{png,svg}` (all eight quantified Day-8 Cy5 plate scans shown at a shared 100–35,000 AU display range with 48-pixel radius circular ROIs overlaid).
 - `scripts/03_quantify_chloroplast_cy5.py` writes `results/chloroplast_cy5_intensity.csv`.
 - `scripts/04_segment_brightfield_cells.py` writes integer label TIFF files and contour overlay JPEG files to `results/masks/`.
-- `scripts/05_cluster_cell_shapes.py` filters debris (under 2.2 μm minor-axis width or 300 px area) and multi-cell clumps (over 7.0 μm maximum inscribed-disc thickness) and writes `results/cell_clusters.csv`, `results/cell_outlines.npz`, and `results/cluster_crops.npy`.
+- `scripts/05_cluster_cell_shapes.py` filters debris (under 2.2 μm minor-axis width or 300 px area) and multi-cell clumps (over 7.0 μm maximum inscribed-disc thickness) and writes `results/cell_clusters.csv`, `results/cell_clusters_postQC.csv`, `results/cell_outlines.npz`, and `results/cluster_crops.npy` (pass `--from-table` to regenerate `data/shape/cell_clusters_postQC.csv` from the committed `data/shape/cell_clusters.csv`).
 
 ## Data availability
 
