@@ -1,9 +1,13 @@
-"""Shape labels used by Figure 3, after the brightfield check.
+"""Shape labels used by Figures 3 and 4, after the brightfield check.
 
 Twelve masks cover two or more cells, or no cell, and are left out. Triradiate
 is a three-armed cell, including eight whose third arm was too short for the
 peak counter and two whose fourth peak was another object touching an arm.
 Oval-like and fusiform-like remain the cluster names for the other cells.
+
+The post-QC 424-row table produced by ``load_kept()`` is also committed directly
+as ``data/shape/cell_clusters_postQC.csv`` (with ``morphotype`` holding the raw
+k-means label and ``shape`` holding the final post-QC label).
 """
 
 import pandas as pd
@@ -40,7 +44,10 @@ SHAPES = ("oval-like", "fusiform-like", "triradiate")
 
 
 def assign_shape(cells: pd.DataFrame) -> pd.DataFrame:
-    """Add a shape column. Excluded masks are labeled 'excluded'."""
+    """Add a final post-QC shape column right after morphotype.
+
+    Excluded masks are labeled 'excluded'.
+    """
     cells = cells.copy()
     labels = []
     for row in cells.itertuples():
@@ -53,14 +60,25 @@ def assign_shape(cells: pd.DataFrame) -> pd.DataFrame:
             labels.append("fusiform-like")
         else:
             labels.append("oval-like")
-    cells["shape"] = labels
+    if "shape" in cells.columns:
+        cells["shape"] = labels
+    elif "morphotype" in cells.columns:
+        cells.insert(cells.columns.get_loc("morphotype") + 1, "shape", labels)
+    else:
+        cells["shape"] = labels
     return cells
 
 
+def filter_kept(cells: pd.DataFrame) -> pd.DataFrame:
+    """Apply post-QC shape labels and drop excluded masks."""
+    labeled = assign_shape(cells)
+    return labeled[labeled["shape"] != "excluded"].copy()
+
+
 def load_kept() -> pd.DataFrame:
-    """Cells that remain one cell of one shape."""
-    cells = assign_shape(pd.read_csv(DATA / "shape" / "cell_clusters.csv"))
-    kept = cells[cells["shape"] != "excluded"].copy()
-    print(f"kept {len(kept)} of {len(cells)} cells")
+    """Cells that remain one cell of one shape (424 rows)."""
+    raw = pd.read_csv(DATA / "shape" / "cell_clusters.csv")
+    kept = filter_kept(raw)
+    print(f"kept {len(kept)} of {len(raw)} cells")
     print(pd.crosstab(kept.medium, kept["shape"]).reindex(columns=list(SHAPES)).to_string())
     return kept

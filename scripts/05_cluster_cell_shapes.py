@@ -5,14 +5,20 @@ drops debris (narrower than 2.2 um or under 300 pixels) and clumps (thicker than
 clusters the remaining cells with k-means on seven standardized shape descriptors, and names
 the clusters from their geometry. Writes:
 
-    results/cell_clusters.csv      one row per kept cell, with descriptors and cluster
-    results/cell_outlines.npz      one normalized outline per cell, for Figure 3B
-    results/cluster_crops.npy      example masks per cluster, for Figure 3A
+    results/cell_clusters.csv         all pre-QC clustered masks, with descriptors and morphotype
+    results/cell_clusters_postQC.csv  post-QC single cells with final shape labels (Figures 3, 4)
+    results/cell_outlines.npz         one normalized outline per cell, for Figure 3B
+    results/cluster_crops.npy         example masks per cluster, for Figure 3A
+
+With ``--from-table``, regenerates ``data/shape/cell_clusters_postQC.csv`` directly from
+the committed ``data/shape/cell_clusters.csv`` using ``phaeo_pleo.labels``.
 
 If data/original_masks/ and data/three_armed_review.csv are present, the cell-by-cell
 review of three-armed cells is carried over to the new masks by mask overlap and the
 clustering is scored against it.
 """
+
+import argparse
 
 import numpy as np
 import pandas as pd
@@ -31,6 +37,7 @@ from phaeo_pleo.config import (
     MIN_WIDTH_UM,
     RESULTS,
 )
+from phaeo_pleo.labels import filter_kept, load_kept
 from phaeo_pleo.shape import crop_of, measure_mask, outline
 
 
@@ -161,11 +168,33 @@ def crop_examples(cells: pd.DataFrame, per_row: int = 8, tile: int = 160) -> np.
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--from-table",
+        action="store_true",
+        help=(
+            "Regenerate data/shape/cell_clusters_postQC.csv from the committed "
+            "data/shape/cell_clusters.csv without re-clustering masks"
+        ),
+    )
+    args = parser.parse_args()
+    if args.from_table:
+        out_path = DATA / "shape" / "cell_clusters_postQC.csv"
+        kept = load_kept()
+        kept.to_csv(out_path, index=False)
+        print(f"wrote {len(kept)} post-QC cells to {out_path}")
+        return
+
     cells = carry_review(cluster(load_cells()))
     cells.to_csv(RESULTS / "cell_clusters.csv", index=False)
+    kept = filter_kept(cells)
+    kept.to_csv(RESULTS / "cell_clusters_postQC.csv", index=False)
     save_outlines(cells)
     np.save(RESULTS / "cluster_crops.npy", crop_examples(cells))
-    print(f"\nwrote {RESULTS / 'cell_clusters.csv'}, cell_outlines.npz, cluster_crops.npy")
+    print(
+        f"\nwrote {RESULTS / 'cell_clusters.csv'}, cell_clusters_postQC.csv, "
+        "cell_outlines.npz, cluster_crops.npy"
+    )
 
 
 if __name__ == "__main__":
