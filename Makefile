@@ -1,3 +1,5 @@
+QC_FLAGS ?=
+
 .PHONY: lint
 lint:
 	ruff check --exit-zero .
@@ -36,7 +38,7 @@ figures:
 recompute:
 	python scripts/02_quantify_spot_assays.py
 	python scripts/03_quantify_chloroplast_cy5.py
-	python scripts/05_cluster_cell_shapes.py
+	python scripts/05_cluster_cell_shapes.py $(QC_FLAGS)
 	python scripts/06_summarize_hand_counts.py
 	python scripts/plotting/plot_fig1_spot_assays.py --from-results
 	python scripts/plotting/plot_fig2_chloroplast_cy5.py --from-results

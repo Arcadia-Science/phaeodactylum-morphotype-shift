@@ -82,6 +82,9 @@ def download_from_s3() -> None:
 
 def download_from_bia(accession: str) -> None:
     base_url = BIA_FILES_URL.replace(BIA_ACCESSION, accession)
+    # Download both the quantified Cy5 scans and the unquantified RGB plate TIFFs
+    # (SPOT_ASSAY_RGB_TIFS are archived for visual reference only; Figure 1A uses the
+    # frozen pre-cropped thumbnails in data/fig1_plate_photos.npz).
     for tif in (*SPOT_ASSAY_RGB_TIFS, *SPOT_ASSAY_CY5_TIFS):
         url = f"{base_url}/spot_assay_plates_azure600/{tif}"
         download_http(url, RAW / tif)
