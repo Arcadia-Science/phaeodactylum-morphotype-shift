@@ -5,15 +5,20 @@ is a three-armed cell, including eight whose third arm was too short for the
 peak counter and two whose fourth peak was another object touching an arm.
 Oval-like and fusiform-like remain the cluster names for the other cells.
 
-The post-QC 424-row table produced by ``load_kept()`` is also committed directly
+The post-QC 424-row table produced by ``filter_kept()`` is also committed directly
 as ``data/shape/cell_clusters_postQC.csv`` (with ``morphotype`` holding the raw
 k-means label and ``shape`` holding the final post-QC label).
 """
+
+from __future__ import annotations
+from pathlib import Path
 
 import pandas as pd
 
 from phaeo_pleo.config import DATA
 
+# (file, cell_id) pairs below refer to the masks in the committed segmentation
+# (and the corresponding rows in data/shape/cell_clusters.csv).
 EXCLUDE = {
     ("105518_F2_SW_001", 12),
     ("105518_F2_SW_001", 18),
@@ -41,6 +46,26 @@ FORCE_TRIRADIATE = {
     ("105518_F2+Peptone_YeastExtract_SW_005", 21),
 }
 SHAPES = ("oval-like", "fusiform-like", "triradiate")
+
+SHAPE_COLUMN_ALIASES = {
+    "primary_area": "area_px",
+    "primary_solidity": "solidity",
+    "primary_circularity": "circularity",
+    "primary_aspect_ratio": "aspect_ratio",
+    "primary_extent": "extent",
+    "primary_eccentricity": "eccentricity",
+}
+
+
+def normalize_shape_columns(cells: pd.DataFrame) -> pd.DataFrame:
+    """Ensure both unprefixed and ``primary_*`` shape descriptor columns exist."""
+    cells = cells.copy()
+    for prefixed, unprefixed in SHAPE_COLUMN_ALIASES.items():
+        if unprefixed not in cells.columns and prefixed in cells.columns:
+            cells[unprefixed] = cells[prefixed]
+        elif prefixed not in cells.columns and unprefixed in cells.columns:
+            cells[prefixed] = cells[unprefixed]
+    return cells
 
 
 def assign_shape(cells: pd.DataFrame) -> pd.DataFrame:
@@ -75,10 +100,35 @@ def filter_kept(cells: pd.DataFrame) -> pd.DataFrame:
     return labeled[labeled["shape"] != "excluded"].copy()
 
 
-def load_kept() -> pd.DataFrame:
-    """Cells that remain one cell of one shape (424 rows)."""
-    raw = pd.read_csv(DATA / "shape" / "cell_clusters.csv")
+def _shape_dir(source_dir: Path) -> Path:
+    return source_dir / "shape" if source_dir == DATA else source_dir
+
+
+def load_kept(source_dir: Path = DATA) -> pd.DataFrame:
+    """Load pre-QC ``cell_clusters.csv``, apply post-QC labels, and drop excluded masks."""
+    base = _shape_dir(source_dir)
+    raw = pd.read_csv(base / "cell_clusters.csv")
     kept = filter_kept(raw)
     print(f"kept {len(kept)} of {len(raw)} cells")
     print(pd.crosstab(kept.medium, kept["shape"]).reindex(columns=list(SHAPES)).to_string())
     return kept
+
+
+def load_post_qc(source_dir: Path = DATA) -> pd.DataFrame:
+    """Load post-QC cells from ``cell_clusters_postQC.csv`` (or filter ``cell_clusters.csv``).
+
+    Normalizes shape descriptor column names so both unprefixed (e.g. ``circularity``)
+    and ``primary_*`` (e.g. ``primary_circularity``) inputs work identically.
+    """
+    base = _shape_dir(source_dir)
+    post_qc_path = base / "cell_clusters_postQC.csv"
+    if post_qc_path.exists():
+        raw = pd.read_csv(post_qc_path)
+        if "shape" in raw.columns:
+            kept = raw[raw["shape"] != "excluded"].copy()
+        else:
+            kept = filter_kept(raw)
+        print(f"loaded {len(kept)} post-QC cells from {post_qc_path}")
+        print(pd.crosstab(kept.medium, kept["shape"]).reindex(columns=list(SHAPES)).to_string())
+        return normalize_shape_columns(kept)
+    return normalize_shape_columns(load_kept(source_dir))

@@ -7,6 +7,8 @@ one well (biological N = 1), the p-value on each panel is the two-sided
 Mann-Whitney U test across cells of that shape.
 """
 
+import argparse
+
 import arcadia_pycolor as apc
 import matplotlib.pyplot as plt
 import numpy as np
@@ -14,14 +16,14 @@ import pandas as pd
 from matplotlib.lines import Line2D
 from scipy.stats import gaussian_kde, levene, mannwhitneyu
 
-from phaeo_pleo.config import FIGURES, MEDIA
-from phaeo_pleo.labels import SHAPES, load_kept
+from phaeo_pleo.config import DATA, FIGURES, MEDIA, RESULTS
+from phaeo_pleo.labels import SHAPES, load_post_qc
 from phaeo_pleo.plotting import save_untemplated, setup_style
 
 PANELS = [
     ("area_um2", "Cell area (\u03bcm\u00b2)"),
     ("width_um", "Minor-axis width (\u03bcm)"),
-    ("primary_circularity", "Circularity (4\u03c0\u00b7area / perimeter\u00b2)"),
+    ("circularity", "Circularity (4\u03c0\u00b7area / perimeter\u00b2)"),
 ]
 MEDIUM_COLORS = {MEDIA[0]: apc.aegean, MEDIA[1]: apc.amber}
 COMBINED_FILE = FIGURES / "fig4_cell_dimensions.png"
@@ -146,7 +148,14 @@ def plot_combined(cells: pd.DataFrame) -> None:
 
 
 def main() -> None:
-    cells = load_kept()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--from-results",
+        action="store_true",
+        help="Read recomputed post-QC cells from results/ instead of data/shape/",
+    )
+    args = parser.parse_args()
+    cells = load_post_qc(RESULTS if args.from_results else DATA)
     for shape in SHAPES:
         log_shape_stats(cells, shape)
     plot_combined(cells)

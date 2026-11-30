@@ -10,8 +10,8 @@ the clusters from their geometry. Writes:
     results/cell_outlines.npz         one normalized outline per cell, for Figure 3B
     results/cluster_crops.npy         example masks per cluster, for Figure 3A
 
-With ``--from-table``, regenerates ``data/shape/cell_clusters_postQC.csv`` directly from
-the committed ``data/shape/cell_clusters.csv`` using ``phaeo_pleo.labels``.
+With ``--from-table``, writes ``results/cell_clusters_postQC.csv`` (or ``--out``)
+directly from the committed ``data/shape/cell_clusters.csv`` using ``phaeo_pleo.labels``.
 
 If data/original_masks/ and data/three_armed_review.csv are present, the cell-by-cell
 review of three-armed cells is carried over to the new masks by mask overlap and the
@@ -19,6 +19,7 @@ clustering is scored against it.
 """
 
 import argparse
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -173,18 +174,26 @@ def main() -> None:
         "--from-table",
         action="store_true",
         help=(
-            "Regenerate data/shape/cell_clusters_postQC.csv from the committed "
-            "data/shape/cell_clusters.csv without re-clustering masks"
+            "Write post-QC cells from the committed data/shape/cell_clusters.csv "
+            "without re-clustering masks"
         ),
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=RESULTS / "cell_clusters_postQC.csv",
+        help="Output CSV path when --from-table is set (default: results/cell_clusters_postQC.csv)",
     )
     args = parser.parse_args()
     if args.from_table:
-        out_path = DATA / "shape" / "cell_clusters_postQC.csv"
+        out_path = args.out
+        out_path.parent.mkdir(parents=True, exist_ok=True)
         kept = load_kept()
         kept.to_csv(out_path, index=False)
         print(f"wrote {len(kept)} post-QC cells to {out_path}")
         return
 
+    RESULTS.mkdir(parents=True, exist_ok=True)
     cells = carry_review(cluster(load_cells()))
     cells.to_csv(RESULTS / "cell_clusters.csv", index=False)
     kept = filter_kept(cells)

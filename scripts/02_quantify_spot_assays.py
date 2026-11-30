@@ -2,7 +2,9 @@
 
 Reads the Azure 600 Cy5 TIFFs for F/2 (three plates), F/2 plus 0.5% proteose
 peptone and 0.1% yeast extract (two plates), and Marine Broth (three plates),
-and writes data/spot_assay_cy5_quantification.csv. Figure 1B is drawn from that table.
+and writes results/spot_assay_cy5_quantification.csv by default (or a custom path
+via --out). Figure 1B is drawn from the frozen table in data/ by default, or
+from results/ when passed --from-results.
 
 Each spot is a disk of radius 48 pixels. cy5_mean_bgsub_au is the mean inside
 that disk minus the median intensity of the unspotted agar on the same plate.
@@ -33,13 +35,13 @@ import tifffile
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
 from scipy.signal import find_peaks
 
-from phaeo_pleo.config import DATA, RAW, resolve_raw_path
+from phaeo_pleo.config import RAW, RESULTS, resolve_raw_path
 
 STRAINS = ["UTEX 646", "CCMP 2560", "CCAP 1055/1", "CCAP 1055/18"]
 DILUTIONS = ["1:1", "1:10", "1:100", "1:1k", "1:10k", "1:100k"]
 ROI_RADIUS_PX = 48
 COLONY_THRESHOLD_AU = 3500.0
-OUT_CSV = DATA / "spot_assay_cy5_quantification.csv"
+OUT_CSV = RESULTS / "spot_assay_cy5_quantification.csv"
 
 # channel 0 of each RGB TIFF is the Cy5 plane
 PLATES = [
@@ -234,10 +236,17 @@ def main() -> None:
         type=Path,
         help="Folder containing the eight Azure 600 Cy5 TIFFs (default: data/raw/)",
     )
+    parser.add_argument(
+        "--out",
+        default=OUT_CSV,
+        type=Path,
+        help=f"Output CSV path (default: {OUT_CSV})",
+    )
     args = parser.parse_args()
     table = quantify(args.tiff_dir)
-    table.to_csv(OUT_CSV, index=False)
-    print(f"wrote {len(table)} spots to {OUT_CSV}")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    table.to_csv(args.out, index=False)
+    print(f"wrote {len(table)} spots to {args.out}")
 
 
 if __name__ == "__main__":

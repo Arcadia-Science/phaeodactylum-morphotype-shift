@@ -10,6 +10,7 @@ comparing F/2 against F/2 + peptone + yeast extract; (C) these shape counts by m
 (D) the hand count of the same fields.
 """
 
+import argparse
 import os
 from pathlib import Path
 
@@ -23,8 +24,8 @@ from matplotlib.offsetbox import AnnotationBbox, DrawingArea
 from matplotlib.patches import Polygon
 from scipy.stats import gaussian_kde
 
-from phaeo_pleo.config import DATA, FIGURES, MEDIA, PIXEL_SIZE_UM
-from phaeo_pleo.labels import SHAPES, assign_shape
+from phaeo_pleo.config import DATA, FIGURES, MEDIA, PIXEL_SIZE_UM, RESULTS
+from phaeo_pleo.labels import SHAPES, load_post_qc
 from phaeo_pleo.plotting import save_untemplated, setup_style
 
 HAND_SHAPES = SHAPES
@@ -154,22 +155,27 @@ def example_sheet(cells: pd.DataFrame, mask_dir: Path) -> np.ndarray:
 
 
 def main() -> None:
-    setup_style()
-    cells = assign_shape(
-        pd.read_csv(DATA / "shape" / "cell_clusters.csv").rename(
-            columns={"primary_aspect_ratio": "aspect_ratio", "primary_solidity": "solidity"}
-        )
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--from-results",
+        action="store_true",
+        help="Read recomputed shape tables and caches from results/ instead of data/shape/",
     )
-    print(f"left out {(cells['shape'] == 'excluded').sum()} masks that are not one cell")
-    cells = cells[cells["shape"] != "excluded"].copy()
-    sheet_path = DATA / "shape" / "cluster_crops.npy"
+    args = parser.parse_args()
+
+    setup_style()
+    source_dir = RESULTS if args.from_results else DATA
+    cache_dir = RESULTS if args.from_results else DATA / "shape"
+    cells = load_post_qc(source_dir)
+    sheet_path = cache_dir / "cluster_crops.npy"
     mask_env = os.environ.get("PHAEO_MASKS")
     if mask_env and Path(mask_env).is_dir():
         sheet = example_sheet(cells, Path(mask_env))
+        sheet_path.parent.mkdir(parents=True, exist_ok=True)
         np.save(sheet_path, sheet)
     else:
         sheet = np.load(sheet_path)
-    outlines = np.load(DATA / "shape" / "cell_outlines.npz")
+    outlines = np.load(cache_dir / "cell_outlines.npz")
     hand = (
         pd.read_csv(DATA / "hand_counts.csv")
         .groupby("medium")[["oval", "fusiform", "triradiate"]]
@@ -277,12 +283,13 @@ def main() -> None:
     xs = np.linspace(*ASPECT_LIMITS, 300)
     ys = np.linspace(*SOLIDITY_LIMITS, 300)
     med_styles = [
-        (MEDIA[0], str(apc.charcoal), "-", 0.16, "F/2 (n = 264)"),
-        (MEDIA[1], "#c85a32", "--", 0.16, "F/2 + peptone + YE (n = 160)"),
+        (MEDIA[0], str(apc.charcoal), "-", 0.16, "F/2"),
+        (MEDIA[1], "#c85a32", "--", 0.16, "F/2 + peptone + YE"),
     ]
     med_handles = []
-    for med, col, ls, alpha, lbl in med_styles:
+    for med, col, ls, alpha, short_lbl in med_styles:
         sub = cells[cells.medium == med]
+        lbl = f"{short_lbl} (n = {len(sub)})"
         kx = gaussian_kde(sub.aspect_ratio)(xs)
         ky = gaussian_kde(sub.solidity)(ys)
         kde_top.plot(xs, kx, color=col, ls=ls, lw=1.8, label=lbl)
@@ -318,7 +325,9 @@ def main() -> None:
     kde_right.set_xlabel("Density", fontsize=9.5, labelpad=6)
 
     # --- Draw (C, D) bar charts ---
-    counts = pd.crosstab(cells.medium, cells["shape"]).reindex(columns=list(SHAPES), fill_value=0)
+    counts = pd.crosstab(cells.medium, cells["shape"]).reindex(
+        index=MEDIA, columns=list(SHAPES), fill_value=0
+    )
     panels = (
         (clustered, counts, list(SHAPES), "Segmented"),
         (counted, hand, list(HAND_SHAPES), "Hand count"),

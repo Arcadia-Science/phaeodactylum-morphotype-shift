@@ -2,12 +2,15 @@
 
 Supports two sources:
 1. BioImage Archive HTTP download (--source bia, default; accession S-BIAD4366 at
-   https://www.ebi.ac.uk/biostudies/studies/S-BIAD4366, DOI 10.6019/S-BIAD4366). Because the
-   BioImage Archive sanitizes '+' in filenames to '_plus_', downloaded files are saved under
-   both the canonical repository filename ('105518_F2+Peptone_YeastExtract_...') and a symlink
-   with the BioImage Archive filename ('105518_F2_plus_Peptone_YeastExtract_...').
+   https://www.ebi.ac.uk/biostudies/studies/S-BIAD4366, DOI 10.6019/S-BIAD4366). This is
+   the complete public archive containing both the ND2 files and the Azure 600 spot-assay
+   plate TIFFs. Because the BioImage Archive sanitizes '+' in filenames to '_plus_',
+   downloaded files are saved under both the canonical repository filename
+   ('105518_F2+Peptone_YeastExtract_...') and a symlink with the BioImage Archive filename
+   ('105518_F2_plus_Peptone_YeastExtract_...').
 2. Internal Arcadia S3 bucket (--source s3), which requires AWS credentials with read access
-   to s3://arcadia-microscopy-data.
+   to s3://arcadia-microscopy-data. Contains only the raw ND2 files and first-draft
+   segmentation masks (not the spot-assay plate TIFFs).
 """
 
 from __future__ import annotations
@@ -71,7 +74,10 @@ def download_from_s3() -> None:
         for name in names:
             key = f"{S3_ORIGINAL_RESULTS}/{name}/roi_data/{name}_t000_masks.npy"
             copy_s3(key, DATA / "original_masks" / f"{name}.npy")
-    print(f"Downloaded raw ND2 files to {RAW} and first-draft masks to {DATA / 'original_masks'}")
+    print(
+        f"Downloaded raw ND2 files to {RAW} and first-draft masks to {DATA / 'original_masks'} "
+        "(note: spot-assay TIFFs are only in --source bia)"
+    )
 
 
 def download_from_bia(accession: str) -> None:
@@ -98,7 +104,10 @@ def main() -> None:
         "--source",
         choices=("bia", "s3"),
         default="bia",
-        help="Download from the BioImage Archive ('bia') or internal Arcadia S3 ('s3')",
+        help=(
+            "Download from the BioImage Archive ('bia', complete archive: ND2s + spot-assay TIFFs) "
+            "or internal Arcadia S3 ('s3', ND2s + first-draft masks only)"
+        ),
     )
     parser.add_argument(
         "--accession",
