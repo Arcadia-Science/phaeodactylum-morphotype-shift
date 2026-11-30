@@ -14,22 +14,28 @@ The codebase covers two experiments:
 
 ## Installation and setup
 
-This repository uses conda to manage environments and requires Python 3.12 and arcadia-pycolor (v0.7.2+). After installing [miniconda](https://docs.conda.io/projects/miniconda/en/latest/) and [mamba](https://mamba.readthedocs.io/en/latest/), create the environment and install the local `phaeo_pleo` package from the repository root:
+This repository uses conda (or `pip` with `requirements.lock`) to manage environments and requires Python 3.12 and arcadia-pycolor (v0.8.0+). After installing [miniconda](https://docs.conda.io/projects/miniconda/en/latest/) and [mamba](https://mamba.readthedocs.io/en/latest/), create the environment (which installs the pinned `requirements.lock` dependencies) and install the local `phaeo_pleo` package from the repository root:
 
 ```bash
 git clone https://github.com/Arcadia-Science/2026-phaeo-pleo.git
 cd 2026-phaeo-pleo
 mamba env create -n phaeo-pleo --file envs/dev.yml
 conda activate phaeo-pleo
-pip install -e .
+pip install --no-deps -e .
 ```
 
-To pin the exact Python 3.12 package versions verified for the main analysis and plotting path, optionally install `requirements.lock` before `pip install -e .` (`pip install -r requirements.lock`).
-
-The reference segmentation summarized in `data/shape/cell_clusters.csv` was generated with Cellpose-SAM v4.0.6 on CPU (`make segment`, `use_gpu=False`). Re-running Cellpose-SAM segmentation from raw ND2 files (`scripts/04_segment_brightfield_cells.py`) requires the `segmentation` extra (`cloud-scaled-cell-phenotyping@773f2684eaf1a3b709ac256a6074af0969d539a2`, `cellpose==4.0.6`, and `torch==2.9.0`, bringing `analysis.segment` and `arcadia-microscopy-tools`; [Kraemer and Lane 2026](https://doi.org/10.57844/arcadia-tb5a-ft98), software DOI [10.5281/zenodo.23547346](https://doi.org/10.5281/zenodo.23547346)), pinned in `pyproject.toml`:
+Alternatively, in any Python 3.12 environment, install the exact cross-platform pins directly from `requirements.lock` (compiled from `pyproject.toml`):
 
 ```bash
-pip install -e ".[segmentation]"
+pip install -r requirements.lock
+pip install --no-deps -e .
+```
+
+The reference segmentation summarized in `data/shape/cell_clusters.csv` was generated with Cellpose-SAM v4.0.6 on CPU (`make segment`, `use_gpu=False`). Re-running Cellpose-SAM segmentation from raw ND2 files (`scripts/04_segment_brightfield_cells.py`) requires the `segmentation` extra (`cloud-scaled-cell-phenotyping@773f2684eaf1a3b709ac256a6074af0969d539a2`, `cellpose==4.0.6`, and `torch==2.9.0`, bringing `analysis.segment` and `arcadia-microscopy-tools`; [Kraemer and Lane 2026](https://doi.org/10.57844/arcadia-tb5a-ft98), software DOI [10.5281/zenodo.23547346](https://doi.org/10.5281/zenodo.23547346)), pinned in `pyproject.toml` and `requirements-segmentation.lock`:
+
+```bash
+pip install -r requirements-segmentation.lock
+pip install --no-deps -e .
 ```
 
 ## Repository structure
@@ -67,7 +73,8 @@ pip install -e ".[segmentation]"
 ├── Makefile
 ├── README.md
 ├── pyproject.toml
-└── requirements.lock
+├── requirements.lock
+└── requirements-segmentation.lock
 ```
 
 Committed tables and caches in `data/` are frozen reference inputs so a fresh clone can reproduce every statistical summary and figure without downloading raw images. Recomputed outputs are written to `results/` (gitignored, alongside `figures/`):
@@ -143,7 +150,7 @@ make recompute QC_FLAGS=--skip-qc-check
 make all QC_FLAGS=--skip-qc-check
 ```
 
-When `--skip-qc-check` is active, the pipeline completes, but the hardcoded `EXCLUDE` and `FORCE_TRIRADIATE` `(file, cell_id)` overrides in `phaeo_pleo/labels.py` only align with the reference masks, so post-QC cell counts and shape proportions can shift if any mask label IDs changed.
+When `--skip-qc-check` is active, `scripts/05_cluster_cell_shapes.py` matches the 22 curated `EXCLUDE` and `FORCE_TRIRADIATE` overrides geometrically by `(centroid_y, centroid_x)` and `area_px` (from `phaeo_pleo/labels.py`, within 15 px and 35% area tolerance) rather than raw `(file, cell_id)` keys, so shifted label IDs do not mislabel unrelated cells. Post-QC cell counts and shape proportions can still vary slightly if the re-segmented masks themselves gain, drop, or merge cells near the filter thresholds.
 
 Individual raw-image steps write to `results/` and `figures/`:
 
