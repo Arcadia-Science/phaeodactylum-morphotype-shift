@@ -14,7 +14,7 @@ The codebase covers two experiments:
 
 ## Installation and setup
 
-This repository uses conda to manage environments and requires Python 3.11 or 3.12 and arcadia-pycolor (v0.7.2+). After installing [miniconda](https://docs.conda.io/projects/miniconda/en/latest/) and [mamba](https://mamba.readthedocs.io/en/latest/), create the environment and install the local `phaeo_pleo` package from the repository root:
+This repository uses conda to manage environments and requires Python 3.12 and arcadia-pycolor (v0.7.2+). After installing [miniconda](https://docs.conda.io/projects/miniconda/en/latest/) and [mamba](https://mamba.readthedocs.io/en/latest/), create the environment and install the local `phaeo_pleo` package from the repository root:
 
 ```bash
 git clone https://github.com/Arcadia-Science/2026-phaeo-pleo.git
@@ -24,7 +24,7 @@ conda activate phaeo-pleo
 pip install -e .
 ```
 
-Re-running Cellpose-SAM (v4.0.6) segmentation from raw ND2 files (`scripts/04_segment_brightfield_cells.py`) also requires the `worker` extra from [cloud-scaled-cell-phenotyping](https://github.com/Arcadia-Science/cloud-scaled-cell-phenotyping) ([Kraemer and Lane 2026](https://doi.org/10.57844/arcadia-tb5a-ft98); software DOI [10.5281/zenodo.23547346](https://doi.org/10.5281/zenodo.23547346)), pinned in `pyproject.toml`:
+The original segmentation masks were generated with Cellpose-SAM v4.0.6. Re-running Cellpose-SAM segmentation from raw ND2 files (`scripts/04_segment_brightfield_cells.py`) requires the `segmentation` extra (`cloud-scaled-cell-phenotyping@773f268`, bringing its `worker` dependencies including `arcadia-microscopy-tools`, `cellpose`, and `torch`; [Kraemer and Lane 2026](https://doi.org/10.57844/arcadia-tb5a-ft98), software DOI [10.5281/zenodo.23547346](https://doi.org/10.5281/zenodo.23547346)), pinned in `pyproject.toml`:
 
 ```bash
 pip install -e ".[segmentation]"
@@ -41,7 +41,7 @@ pip install -e ".[segmentation]"
 │   │   ├── cell_outlines.npz              # Normalized cell contours for Figure 3B
 │   │   └── cluster_crops.npy              # Example mask silhouettes for Figure 3A
 │   ├── chloroplast_cy5_intensity.csv      # 210 Cy5-segmented chloroplasts (Figure 2)
-│   ├── fig1_plate_photos.npz              # Cropped RGB plate photographs (Figure 1A)
+│   ├── fig1_plate_photos.npz              # Cropped RGB plate thumbnails from S-BIAD4366 (Figure 1A)
 │   ├── hand_counts.csv                    # Manual field tallies of 537 cells (Table 1, Figure 3D)
 │   ├── spot_assay_cy5_quantification.csv  # Colony Cy5 intensity across 192 spots (Figure 1B)
 │   └── three_armed_review.csv             # Visual curation leaving 424 single cells (Figures 3, 4)
@@ -67,19 +67,21 @@ pip install -e ".[segmentation]"
 └── pyproject.toml
 ```
 
-In `data/shape/`, `cell_clusters.csv` is the pre-QC 436-row table with raw *k*-means cluster assignments (`morphotype`), while `cell_clusters_postQC.csv` is the post-QC 424-row table used in Figures 3 and 4 — with the 12 excluded multi-cell or non-cell masks removed and the final curated `shape` column (`oval-like`, `fusiform-like`, `triradiate`) applied by `phaeo_pleo.labels.load_kept()`. You can regenerate `data/shape/cell_clusters_postQC.csv` from `data/shape/cell_clusters.csv` with `python scripts/05_cluster_cell_shapes.py --from-table`.
+Committed tables and caches in `data/` are frozen reference inputs so a fresh clone can reproduce every statistical summary and figure without downloading raw images. Recomputed outputs are written to `results/` (gitignored, alongside `figures/`):
+
+- In `data/shape/`, `cell_clusters.csv` is the pre-QC 436-row table with raw *k*-means cluster assignments (`morphotype`), while `cell_clusters_postQC.csv` is the post-QC 424-row table used in Figures 3 and 4 — with the 12 excluded multi-cell or non-cell masks removed and the final curated `shape` column (`oval-like`, `fusiform-like`, `triradiate`) applied by `phaeo_pleo.labels.load_post_qc()`. Running `python scripts/05_cluster_cell_shapes.py --from-table` writes `results/cell_clusters_postQC.csv` by default (pass `--out data/shape/cell_clusters_postQC.csv` to overwrite the committed file).
+- `data/fig1_plate_photos.npz` stores cropped plate thumbnails (`1000 × 850` px `uint8` RGB arrays keyed `f2`, `fpy`, and `mb`) extracted from the three representative Azure 600 RGB plate TIFFs in BioImage Archive study `S-BIAD4366` (`spot_assay_plates_azure600`).
 
 ## Reproducing the analysis and figures
 
 All main statistical summaries and figure panels run directly from a fresh clone using the committed CSV tables and NumPy caches in `data/`:
 
 ```bash
-python scripts/03_quantify_chloroplast_cy5.py --from-table
-python scripts/06_summarize_hand_counts.py
+make analysis
 make figures
 ```
 
-Each plotting script in `scripts/plotting/` writes a 300 DPI PNG and an editable SVG to `figures/` (gitignored, alongside `results/`):
+`make analysis` runs `scripts/03_quantify_chloroplast_cy5.py --from-table`, `scripts/05_cluster_cell_shapes.py --from-table`, and `scripts/06_summarize_hand_counts.py` without touching tracked files in `data/`. `make figures` runs `plot_fig1_spot_assays.py` through `plot_fig4_cell_dimensions.py` against `data/` and writes 300 DPI PNG and editable SVG files to `figures/`:
 
 - `scripts/plotting/plot_fig1_spot_assays.py` → `figures/fig1_spot_assays.{png,svg}` (Figure 1: representative Day-8 RGB plate photographs and background-subtracted mean colony Cy5 intensity across the six-step dilution series).
 - `scripts/plotting/plot_fig2_chloroplast_cy5.py` → `figures/fig2_chloroplast_cy5.{png,svg}` (Figure 2: mean Cy5 chlorophyll intensity of the 210 chloroplasts segmented on the Cy5 channel alone — 131 on F/2 and 79 on supplemented F/2, 5–15 μm equivalent diameter — normalized to the F/2 median).
@@ -87,41 +89,47 @@ Each plotting script in `scripts/plotting/` writes a 300 DPI PNG and an editabl
 - `scripts/plotting/plot_fig4_cell_dimensions.py` → `figures/fig4_cell_dimensions.{png,svg}` (Figure 4: 3 × 3 comparison of cell area, minor-axis width, and circularity between F/2 and supplemented F/2 within oval-like, fusiform-like, and triradiate cells).
 - `scripts/06_summarize_hand_counts.py` → `results/table1_hand_counts.csv` (Table 1 summary and chi-square test across the 537 hand-counted cells).
 
+Pass `--from-results` to any plotting script (`plot_fig1_spot_assays.py`, `plot_fig2_chloroplast_cy5.py`, `plot_fig3_shape_clusters.py`, `plot_fig4_cell_dimensions.py`, or `plot_supp1_spot_rois.py`) to plot from recomputed tables and caches in `results/` instead of `data/`.
+
 The published versions of Figures 1–4 were laid out and styled in Adobe Illustrator from these SVG panels (adding the morphotype diagram in Figure 3A, morphotype icons in Figure 4, and publication color palettes and headers).
 
 Because all imaged fields for a medium come from one well of one culture (*N* = 1), the two-sided Mann–Whitney *U* *p*-values in Figures 2 and 4 and the chi-square test in `scripts/06_summarize_hand_counts.py` describe separation among cells or chloroplasts within those wells rather than replication across independent cultures.
 
 ### Re-running from raw image files
 
-Large raw ND2 and TIFF image files aren't tracked in git (`data/raw/` is gitignored). Download the raw image files into `data/raw/` from the BioImage Archive ([S-BIAD4366](https://www.ebi.ac.uk/biostudies/studies/S-BIAD4366)) or from internal Arcadia S3:
+Large raw ND2 and TIFF image files aren't tracked in git (`data/raw/` is gitignored). Download the full raw dataset into `data/raw/` from the BioImage Archive ([S-BIAD4366](https://www.ebi.ac.uk/biostudies/studies/S-BIAD4366), containing both the ND2s and the Day-8 spot-assay Azure 600 RGB/Cy5 TIFFs), or fetch only the ND2 files and first-draft masks from internal Arcadia S3:
 
 ```bash
-# From the BioImage Archive (S-BIAD4366, default):
-python scripts/01_download_raw_data.py
+# Full raw dataset from the BioImage Archive (S-BIAD4366, default: ND2s + spot-assay TIFFs):
+make data
 
-# Or from internal Arcadia S3 (requires AWS credentials):
+# Or ND2s and first-draft masks only from internal Arcadia S3 (requires AWS credentials):
 python scripts/01_download_raw_data.py --source s3
 ```
 
-With the raw files in `data/raw/` (or in a directory passed on the command line or via `PHAEO_RAW_DIR` / `PHAEO_TIFF_DIR`), run the raw-image quantification, Supplement 1 overlay, and Cellpose-SAM segmentation pipeline:
+With the raw files in `data/raw/` (or in a directory passed on the command line or via `PHAEO_RAW_DIR` / `PHAEO_TIFF_DIR`), run segmentation and recompute all tables and figures into `results/` and `figures/`:
 
 ```bash
-# Re-quantify the eight Day-8 Cy5 plate scans and generate Supplement 1:
-python scripts/02_quantify_spot_assays.py
-python scripts/plotting/plot_supp1_spot_rois.py
+# Re-segment the nine brightfield ND2 fields with Cellpose-SAM into results/masks/:
+make segment
 
-# Re-segment chloroplasts on the eight two-channel Cy5 snapshots:
-python scripts/03_quantify_chloroplast_cy5.py
-
-# Re-segment the nine brightfield ND2 fields with Cellpose-SAM and re-cluster cell shapes:
-python scripts/04_segment_brightfield_cells.py
-python scripts/05_cluster_cell_shapes.py
+# Re-quantify spot assays, chloroplasts, shape clusters, hand counts, and all figures from results/:
+make recompute
 ```
 
-- `scripts/plotting/plot_supp1_spot_rois.py` writes `figures/supp1_spot_rois.{png,svg}` (all eight quantified Day-8 Cy5 plate scans shown at a shared 100–35,000 AU display range with 48-pixel radius circular ROIs overlaid).
+Or run the entire end-to-end pipeline from download through `make recompute`:
+
+```bash
+make all  # runs: data segment recompute
+```
+
+Individual raw-image steps write to `results/` and `figures/`:
+
+- `scripts/02_quantify_spot_assays.py` writes `results/spot_assay_cy5_quantification.csv` (pass `--out` to override).
 - `scripts/03_quantify_chloroplast_cy5.py` writes `results/chloroplast_cy5_intensity.csv`.
 - `scripts/04_segment_brightfield_cells.py` writes integer label TIFF files and contour overlay JPEG files to `results/masks/`.
-- `scripts/05_cluster_cell_shapes.py` filters debris (under 2.2 μm minor-axis width or 300 px area) and multi-cell clumps (over 7.0 μm maximum inscribed-disc thickness) and writes `results/cell_clusters.csv`, `results/cell_clusters_postQC.csv`, `results/cell_outlines.npz`, and `results/cluster_crops.npy` (pass `--from-table` to regenerate `data/shape/cell_clusters_postQC.csv` from the committed `data/shape/cell_clusters.csv`).
+- `scripts/05_cluster_cell_shapes.py` filters debris (under 2.2 μm minor-axis width or 300 px area) and multi-cell clumps (over 7.0 μm maximum inscribed-disc thickness) and writes `results/cell_clusters.csv`, `results/cell_clusters_postQC.csv`, `results/cell_outlines.npz`, and `results/cluster_crops.npy`.
+- `scripts/plotting/plot_supp1_spot_rois.py` writes `figures/supp1_spot_rois.{png,svg}` (all eight quantified Day-8 Cy5 plate scans shown at a shared 100–35,000 AU display range with 48-pixel radius circular ROIs overlaid; pass `--from-results` to overlay ROIs from `results/spot_assay_cy5_quantification.csv`).
 
 ## Data availability
 
@@ -135,7 +143,7 @@ The BioImage Archive replaces `+` with `_plus_` in filenames (for example, `1055
 
 ## Compute specifications
 
-We ran these scripts on macOS (Apple silicon, at least 16 GB of RAM) with Python 3.11 and 3.12. Regenerating all figures and statistical summaries from the committed tables in `data/` takes under 15 s on CPU; re-running Cellpose-SAM segmentation across the nine brightfield fields takes a few minutes on local CPU or Apple-silicon GPU.
+We ran these scripts on macOS (Apple silicon, at least 16 GB of RAM) with Python 3.12. Regenerating all figures and statistical summaries from the committed tables in `data/` takes under 15 s on CPU; re-running Cellpose-SAM segmentation across the nine brightfield fields takes a few minutes on local CPU or Apple-silicon GPU.
 
 ## Contributing and license
 

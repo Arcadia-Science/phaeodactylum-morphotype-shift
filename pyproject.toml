@@ -3,19 +3,19 @@ name = "phaeo-pleo"
 description = "Analysis for the Phaeodactylum tricornutum organic-supplement observation"
 version = "0.0.0"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = { file = "LICENSE" }
 dependencies = [
-    "arcadia-pycolor>=0.7.2",
-    "matplotlib>=3.8",
-    "nd2>=0.10.3",
-    "numpy>=1.26",
-    "pandas>=2.2",
-    "pillow>=10",
-    "scikit-image>=0.24",
-    "scikit-learn>=1.5",
-    "scipy>=1.13",
-    "tifffile>=2024.1",
+    "arcadia-pycolor>=0.7.2,<1",
+    "matplotlib>=3.8,<4",
+    "nd2>=0.10.3,<1",
+    "numpy>=1.26,<3",
+    "pandas>=2.2,<4",
+    "pillow>=10,<14",
+    "scikit-image>=0.24,<1",
+    "scikit-learn>=1.5,<2",
+    "scipy>=1.13,<2",
+    "tifffile>=2024.1,<2027",
 ]
 
 [project.optional-dependencies]

@@ -20,7 +20,7 @@ def main() -> None:
     out["total"] = table.sum(axis=1)
     print(out.to_string())
     print(f"\nchi-square = {chi2:.1f}, df = {dof}, p = {p:.1e} (cells pooled across fields)")
-    RESULTS.mkdir(exist_ok=True)
+    RESULTS.mkdir(parents=True, exist_ok=True)
     out.to_csv(RESULTS / "table1_hand_counts.csv")
 
 

@@ -6,17 +6,22 @@ Because all fields in a medium come from one culture in one well (biological
 N = 1), the p-value is a two-sided Mann-Whitney U test across chloroplasts.
 """
 
+from __future__ import annotations
+import argparse
+from pathlib import Path
+
 import arcadia_pycolor as apc
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from scipy.stats import gaussian_kde, mannwhitneyu
 
-from phaeo_pleo.config import DATA, FIGURES, MEDIA
+from phaeo_pleo.config import DATA, FIGURES, MEDIA, RESULTS
 from phaeo_pleo.plotting import save_untemplated, setup_style
 
 COLORS = {MEDIA[0]: apc.aegean, MEDIA[1]: apc.amber}
 TABLE_DATA = DATA / "chloroplast_cy5_intensity.csv"
+TABLE_RESULTS = RESULTS / "chloroplast_cy5_intensity.csv"
 OUT_PNG = FIGURES / "fig2_chloroplast_cy5.png"
 TICKS = ("F/2", "F/2 + peptone\n+ yeast extract")
 
@@ -75,7 +80,20 @@ def plot(objects: pd.DataFrame) -> None:
 
 
 def main() -> None:
-    raw = pd.read_csv(TABLE_DATA)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--from-results",
+        action="store_true",
+        help="Read recomputed chloroplast table from results/ instead of data/",
+    )
+    args = parser.parse_args()
+    source: Path = TABLE_RESULTS if args.from_results else TABLE_DATA
+    if not source.exists():
+        raise FileNotFoundError(
+            f"Missing chloroplast table {source}. "
+            "Run scripts/03_quantify_chloroplast_cy5.py or omit --from-results."
+        )
+    raw = pd.read_csv(source)
     objects = pd.DataFrame(
         {
             "medium": raw.file.map(lambda name: MEDIA[1] if "Peptone" in name else MEDIA[0]),

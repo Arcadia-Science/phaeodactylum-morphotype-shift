@@ -19,10 +19,11 @@ import pandas as pd
 import tifffile
 from matplotlib.patches import Circle
 
-from phaeo_pleo.config import DATA, FIGURES, RAW, resolve_raw_path
+from phaeo_pleo.config import DATA, FIGURES, RAW, RESULTS, resolve_raw_path
 from phaeo_pleo.plotting import save_untemplated, setup_style
 
 SPOT_CSV = DATA / "spot_assay_cy5_quantification.csv"
+RESULTS_SPOT_CSV = RESULTS / "spot_assay_cy5_quantification.csv"
 OUT_PNG = FIGURES / "supp1_spot_rois.png"
 
 ROI_RADIUS_PX = 48
@@ -72,9 +73,14 @@ def _centers_from_csv(df: pd.DataFrame, medium: str, plate: int) -> np.ndarray:
     return sub[["roi_center_y", "roi_center_x"]].to_numpy(dtype=float)
 
 
-def plot(tiff_dir: Path) -> None:
+def plot(tiff_dir: Path, spot_csv: Path = SPOT_CSV) -> None:
+    if not spot_csv.exists():
+        raise FileNotFoundError(
+            f"Missing spot-assay table {spot_csv}. "
+            "Run scripts/02_quantify_spot_assays.py or omit --from-results."
+        )
     setup_style()
-    df = pd.read_csv(SPOT_CSV)
+    df = pd.read_csv(spot_csv)
 
     fig_w = 11.2
     fig_h = 10.8
@@ -148,8 +154,13 @@ def main() -> None:
         type=Path,
         help="Folder containing the eight Azure 600 Cy5 TIFFs (default: data/raw/)",
     )
+    parser.add_argument(
+        "--from-results",
+        action="store_true",
+        help="Read recomputed spot-assay table from results/ instead of data/",
+    )
     args = parser.parse_args()
-    plot(args.tiff_dir)
+    plot(args.tiff_dir, RESULTS_SPOT_CSV if args.from_results else SPOT_CSV)
 
 
 if __name__ == "__main__":

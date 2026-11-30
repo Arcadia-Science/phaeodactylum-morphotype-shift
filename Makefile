@@ -22,7 +22,7 @@ segment:
 .PHONY: analysis
 analysis:
 	python scripts/03_quantify_chloroplast_cy5.py --from-table
-	python scripts/05_cluster_cell_shapes.py
+	python scripts/05_cluster_cell_shapes.py --from-table
 	python scripts/06_summarize_hand_counts.py
 
 .PHONY: figures
@@ -32,5 +32,17 @@ figures:
 	python scripts/plotting/plot_fig3_shape_clusters.py
 	python scripts/plotting/plot_fig4_cell_dimensions.py
 
+.PHONY: recompute
+recompute:
+	python scripts/02_quantify_spot_assays.py
+	python scripts/03_quantify_chloroplast_cy5.py
+	python scripts/05_cluster_cell_shapes.py
+	python scripts/06_summarize_hand_counts.py
+	python scripts/plotting/plot_fig1_spot_assays.py --from-results
+	python scripts/plotting/plot_fig2_chloroplast_cy5.py --from-results
+	python scripts/plotting/plot_fig3_shape_clusters.py --from-results
+	python scripts/plotting/plot_fig4_cell_dimensions.py --from-results
+	python scripts/plotting/plot_supp1_spot_rois.py --from-results
+
 .PHONY: all
-all: data segment analysis figures
+all: data segment recompute
