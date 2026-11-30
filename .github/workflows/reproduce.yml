@@ -1,0 +1,45 @@
+name: reproduce
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements.lock
+
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.lock
+          pip install --no-deps -e .
+
+      - name: Reproduce analysis and figures
+        run: |
+          make analysis | tee analysis.log
+          make figures
+
+      - name: Verify expected outputs
+        run: |
+          test -s results/cell_clusters_postQC.csv
+          test -s results/table1_hand_counts.csv
+          for fig in fig1_spot_assays fig2_chloroplast_cy5 fig3_shape_clusters fig4_cell_dimensions; do
+            test -s "figures/${fig}.png"
+            test -s "figures/${fig}.svg"
+          done
+          grep -F "two-sided Mann-Whitney U = 7882, p = 2.21e-10" analysis.log
+          grep -F "kept 424 of 436 cells" analysis.log
+          grep -F "chi-square = 94.0, df = 2, p = 3.9e-21" analysis.log

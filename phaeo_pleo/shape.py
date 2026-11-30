@@ -102,6 +102,8 @@ def measure_mask(mask: np.ndarray) -> pd.DataFrame:
                 "length_um": major * PIXEL_SIZE_UM,
                 "thickness_um": thickness_px(crop) * PIXEL_SIZE_UM,
                 "n_arms": arm_count(crop),
+                "centroid_y": float(region.centroid[0]),
+                "centroid_x": float(region.centroid[1]),
                 "bbox_min_y": region.bbox[0],
                 "bbox_min_x": region.bbox[1],
                 "bbox_max_y": region.bbox[2],

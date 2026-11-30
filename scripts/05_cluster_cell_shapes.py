@@ -284,7 +284,7 @@ def main() -> None:
     cells = load_cells()
     expected_kept = verify_pre_qc_against_reference(cells, skip=args.skip_qc_check)
     cells = carry_review(cluster(cells))
-    kept = filter_kept(cells)
+    kept = filter_kept(cells, match_by_geometry=args.skip_qc_check)
     verify_post_qc_count(kept, expected_kept, skip=args.skip_qc_check)
 
     RESULTS.mkdir(parents=True, exist_ok=True)
