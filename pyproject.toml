@@ -22,11 +22,11 @@ dependencies = [
 # Cellpose-SAM segmentation from Kraemer and Lane 2026 (https://doi.org/10.57844/arcadia-tb5a-ft98,
 # cloud-scaled-cell-phenotyping), pinned to the published 40-char commit SHA. The base package
 # provides analysis.segment and arcadia-microscopy-tools without [worker]'s cellpose>=4.0.8
-# constraint so cellpose==4.0.6 and torch==2.9.0 (matching the reference segmentation) resolve cleanly.
+# constraint so cellpose==4.0.6 and torch==2.13.0 (matching the reference segmentation) resolve cleanly.
 segmentation = [
     "notebook-pub-contents @ git+https://github.com/Arcadia-Science/cloud-scaled-cell-phenotyping@773f2684eaf1a3b709ac256a6074af0969d539a2",
     "cellpose==4.0.6",
-    "torch==2.9.0",
+    "torch==2.13.0",
 ]
 
 [build-system]
