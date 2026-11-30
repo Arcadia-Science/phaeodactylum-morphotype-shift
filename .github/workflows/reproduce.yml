@@ -43,3 +43,10 @@ jobs:
           grep -F "two-sided Mann-Whitney U = 7882, p = 2.21e-10" analysis.log
           grep -F "kept 424 of 436 cells" analysis.log
           grep -F "chi-square = 94.0, df = 2, p = 3.9e-21" analysis.log
+          python -c "
+          import pandas as pd
+          expected = pd.read_csv('data/shape/cell_clusters_postQC.csv').sort_values(['file', 'cell_id']).reset_index(drop=True)
+          actual = pd.read_csv('results/cell_clusters_postQC.csv').sort_values(['file', 'cell_id']).reset_index(drop=True)
+          pd.testing.assert_frame_equal(expected, actual, check_exact=False)
+          print(f'Verified regenerated results/cell_clusters_postQC.csv matches committed table ({len(actual)} rows)')
+          "

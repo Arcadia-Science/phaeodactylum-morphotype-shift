@@ -38,7 +38,13 @@ pip install -r requirements-segmentation.lock
 pip install --no-deps -e .
 ```
 
-On Linux x86_64, `torch==2.9.0` in `requirements-segmentation.lock` installs PyPI CUDA wheels (`nvidia-*` and `triton`) by default. For a lighter CPU-only Linux install (`make segment` runs with `use_gpu=False`), pre-install CPU `torch` from `https://download.pytorch.org/whl/cpu` (`pip install torch==2.9.0 torchvision==0.24.0 --index-url https://download.pytorch.org/whl/cpu`) before `pip install -r requirements.lock && pip install --no-deps -e ".[segmentation]"`. First-time execution of `scripts/04_segment_brightfield_cells.py` (`SegmentationModel` in `phaeo_pleo/segment.py`) downloads the Cellpose-SAM (`cpsam`) weights (~1 GB) into `~/.cellpose/models/`.
+On Linux x86_64, `torch==2.9.0` in `requirements-segmentation.lock` installs PyPI CUDA wheels (`nvidia-*` and `triton`) by default. For a lighter CPU-only Linux install (`make segment` runs with `use_gpu=False`), install the segmentation extra constrained by the lockfile with the PyTorch CPU index (omitting `--no-deps` so `cellpose`, `notebook-pub-contents`, and `arcadia-microscopy-tools` are installed, while `torch==2.9.0+cpu` skips CUDA dependencies):
+
+```bash
+pip install --extra-index-url https://download.pytorch.org/whl/cpu -e ".[segmentation]" -c requirements-segmentation.lock
+```
+
+First-time execution of `scripts/04_segment_brightfield_cells.py` (`SegmentationModel` in `phaeo_pleo/segment.py`) downloads the Cellpose-SAM (`cpsam`) weights (~1 GB) into `~/.cellpose/models/`.
 
 ## Repository structure
 
@@ -83,7 +89,7 @@ Committed tables and caches in `data/` are frozen reference inputs so a fresh cl
 
 - In `data/shape/`, `cell_clusters.csv` is the pre-QC 436-row table with raw *k*-means cluster assignments (`morphotype`), while `cell_clusters_postQC.csv` is the post-QC 424-row table used in Figures 3 and 4 — with the 12 excluded multi-cell or non-cell masks removed and the final curated `shape` column (`oval-like`, `fusiform-like`, `triradiate`) applied by `phaeo_pleo.labels.load_post_qc()`. Running `python scripts/05_cluster_cell_shapes.py --from-table` writes `results/cell_clusters_postQC.csv` by default (pass `--out data/shape/cell_clusters_postQC.csv` to overwrite the committed file).
 - `data/shape/cluster_crops.npy` is the frozen curated Figure 3A gallery assembled from the hand-picked `GALLERY` `(file, cell_id)` pairs in `scripts/plotting/plot_fig3_shape_clusters.py` on the internal first-draft `.npy` masks (`data/original_masks/`, downloaded only via `--source s3`). `plot_fig3_shape_clusters.py` only rebuilds `data/shape/cluster_crops.npy` from `GALLERY` when `PHAEO_MASKS` points to those `.npy` masks (and `--from-results` is not set); otherwise it loads `data/shape/cluster_crops.npy` directly. By contrast, `make recompute` writes a seeded random sample of 8 post-QC masks per final `shape` (`oval-like`, `fusiform-like`, `triradiate`) to `results/cluster_crops.npy`, so Figure 3A's silhouettes differ when plotted with `--from-results`.
-- `data/fig1_plate_photos.npz` stores frozen pre-cropped `1000 × 850` px `uint8` RGB display thumbnails (keyed `f2`, `fpy`, and `mb`) for Figure 1A. The eight full raw RGB plate TIFFs (`SPOT_ASSAY_RGB_TIFS`) downloaded from BioImage Archive study `S-BIAD4366` (`spot_assay_plates_azure600`) are archived for visual reference only and are not read or quantified by any script; all quantitative spot-assay measurements come from the paired 16-bit Cy5 TIFFs via `scripts/02_quantify_spot_assays.py`.
+- `data/fig1_plate_photos.npz` is a frozen pre-cropped `1000 × 850` px `uint8` RGB display asset (keyed `f2`, `fpy`, and `mb`) for Figure 1A (analogous to the frozen `data/shape/cluster_crops.npy` display asset for Figure 3A). The eight full raw RGB plate TIFFs (`SPOT_ASSAY_RGB_TIFS`) archived in BioImage Archive study `S-BIAD4366` (`spot_assay_plates_azure600`) are provided for visual reference only and are not read, cropped, or quantified by any script; all quantitative spot-assay measurements come from the paired 16-bit Cy5 TIFFs via `scripts/02_quantify_spot_assays.py`.
 
 ## Reproducing the analysis and figures
 
@@ -115,6 +121,7 @@ Running `make analysis` on the committed tables in `data/` prints and writes the
 - **Chloroplast Cy5 intensity (`scripts/03_quantify_chloroplast_cy5.py --from-table`, Figure 2):** *n* = 131 chloroplasts on F/2 (median 1.00) vs. *n* = 79 on supplemented F/2 (median 0.78); two-sided Mann–Whitney *U* = 7,882, *p* = 2.21e-10.
 - **Post-QC single-cell morphometry (`scripts/05_cluster_cell_shapes.py --from-table`, Figures 3–4):** 424 post-QC cells (from 436 pre-QC masks) — 264 on F/2 (`182` oval-like, `57` fusiform-like, `25` triradiate) and 160 on supplemented F/2 (`31` oval-like, `70` fusiform-like, `59` triradiate).
 - **Hand-counted morphotypes (`scripts/06_summarize_hand_counts.py`, Table 1 and Figure 3D):** 537 cells — 362 on F/2 (`162` oval, `140` fusiform, `60` triradiate) and 175 on supplemented F/2 (`14` oval, `76` fusiform, `85` triradiate); χ² = 94.0, df = 2, *p* = 3.9e-21 (`results/table1_hand_counts.csv`).
+- **Raw-image `make recompute` reference totals:** the reference CPU segmentation yields `436` pre-QC masks (`275` on F/2, `161` on supplemented F/2) and `424` post-QC cells (`264` on F/2, `160` on supplemented F/2, matching the `--from-table` morphotype counts above), plus 192 spot-assay ROIs (`results/spot_assay_cy5_quantification.csv`) and 210 chloroplasts (`results/chloroplast_cy5_intensity.csv`). Off-platform runs using `QC_FLAGS=--skip-qc-check` should produce closely similar counts and the same directional shift from oval-like toward fusiform-like and triradiate cells if Cellpose-SAM mask boundaries vary slightly.
 
 ### Re-running from raw image files
 
