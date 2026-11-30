@@ -24,19 +24,21 @@ conda activate phaeo-pleo
 pip install --no-deps -e .
 ```
 
-Alternatively, in any Python 3.12 environment, install the exact cross-platform pins directly from `requirements.lock` (compiled from `pyproject.toml`):
+Alternatively, in any Python 3.12 environment, install the universal pins directly from `requirements.lock` (compiled from `pyproject.toml` with `uv pip compile --universal`):
 
 ```bash
 pip install -r requirements.lock
 pip install --no-deps -e .
 ```
 
-The reference segmentation summarized in `data/shape/cell_clusters.csv` was generated with Cellpose-SAM v4.0.6 on CPU (`make segment`, `use_gpu=False`). Re-running Cellpose-SAM segmentation from raw ND2 files (`scripts/04_segment_brightfield_cells.py`) requires the `segmentation` extra (`cloud-scaled-cell-phenotyping@773f2684eaf1a3b709ac256a6074af0969d539a2`, `cellpose==4.0.6`, and `torch==2.9.0`, bringing `analysis.segment` and `arcadia-microscopy-tools`; [Kraemer and Lane 2026](https://doi.org/10.57844/arcadia-tb5a-ft98), software DOI [10.5281/zenodo.23547346](https://doi.org/10.5281/zenodo.23547346)), pinned in `pyproject.toml` and `requirements-segmentation.lock`:
+The reference segmentation summarized in `data/shape/cell_clusters.csv` was generated with Cellpose-SAM v4.0.6 on CPU (`make segment`, `use_gpu=False`). Re-running Cellpose-SAM segmentation from raw ND2 files (`scripts/04_segment_brightfield_cells.py`) requires the `segmentation` extra (`cloud-scaled-cell-phenotyping@773f2684eaf1a3b709ac256a6074af0969d539a2`, `cellpose==4.0.6`, and `torch==2.9.0`, bringing `analysis.segment` and `arcadia-microscopy-tools`; [Kraemer and Lane 2026](https://doi.org/10.57844/arcadia-tb5a-ft98), software DOI [10.5281/zenodo.23547346](https://doi.org/10.5281/zenodo.23547346)). `requirements-segmentation.lock` is compiled with `--universal` and constrained against `requirements.lock` so shared core packages keep identical versions; install it into the same `phaeo-pleo` environment (or a separate Python 3.12 environment):
 
 ```bash
 pip install -r requirements-segmentation.lock
 pip install --no-deps -e .
 ```
+
+On Linux x86_64, `torch==2.9.0` in `requirements-segmentation.lock` installs PyPI CUDA wheels (`nvidia-*` and `triton`) by default. For a lighter CPU-only Linux install (`make segment` runs with `use_gpu=False`), pre-install CPU `torch` from `https://download.pytorch.org/whl/cpu` (`pip install torch==2.9.0 torchvision==0.24.0 --index-url https://download.pytorch.org/whl/cpu`) before `pip install -r requirements.lock && pip install --no-deps -e ".[segmentation]"`. First-time execution of `scripts/04_segment_brightfield_cells.py` (`SegmentationModel` in `phaeo_pleo/segment.py`) downloads the Cellpose-SAM (`cpsam`) weights (~1 GB) into `~/.cellpose/models/`.
 
 ## Repository structure
 
@@ -150,7 +152,7 @@ make recompute QC_FLAGS=--skip-qc-check
 make all QC_FLAGS=--skip-qc-check
 ```
 
-When `--skip-qc-check` is active, `scripts/05_cluster_cell_shapes.py` matches the 22 curated `EXCLUDE` and `FORCE_TRIRADIATE` overrides geometrically by `(centroid_y, centroid_x)` and `area_px` (from `phaeo_pleo/labels.py`, within 15 px and 35% area tolerance) rather than raw `(file, cell_id)` keys, so shifted label IDs do not mislabel unrelated cells. Post-QC cell counts and shape proportions can still vary slightly if the re-segmented masks themselves gain, drop, or merge cells near the filter thresholds.
+Passing `QC_FLAGS=--skip-qc-check` switches `scripts/05_cluster_cell_shapes.py` to geometric `(centroid_y, centroid_x, area_px)` matching (`<= 15` px centroid distance and `<= 35%` area difference, using `phaeo_pleo/labels.py`) for the 22 curated QC overrides (`EXCLUDE` / `FORCE_TRIRADIATE`), avoiding brittle `cell_id` shifts if re-segmented off-platform (while minor mask-boundary differences can still affect edge and size filtering slightly).
 
 Individual raw-image steps write to `results/` and `figures/`:
 
