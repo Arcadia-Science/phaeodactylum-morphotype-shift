@@ -19,6 +19,7 @@ clustering is scored against it.
 """
 
 import argparse
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -38,7 +39,13 @@ from phaeo_pleo.config import (
     MIN_WIDTH_UM,
     RESULTS,
 )
-from phaeo_pleo.labels import filter_kept, load_kept
+from phaeo_pleo.labels import (
+    EXCLUDE,
+    FORCE_TRIRADIATE,
+    filter_kept,
+    load_kept,
+    normalize_shape_columns,
+)
 from phaeo_pleo.shape import crop_of, measure_mask, outline
 
 
@@ -147,15 +154,15 @@ def save_outlines(cells: pd.DataFrame) -> None:
 
 
 def crop_examples(cells: pd.DataFrame, per_row: int = 8, tile: int = 160) -> np.ndarray:
-    """Tile a random draw of masks per cluster (fixed seed) from two fields."""
-    pools = {name: [] for name in cells.morphotype.unique()}
+    """Tile a random draw of post-QC masks per cluster (fixed seed) from two fields."""
+    order = ["oval-like", "fusiform-like", "triradiate-like"]
+    pools = {name: [] for name in order}
     for name in ("105518_F2+Peptone_YeastExtract_SW_001", "105518_F2_SW_001"):
         mask = load_mask(name)
         for row in cells[cells.file == name].itertuples():
             crop = crop_of(mask, row)
-            if max(crop.shape) <= tile:
+            if max(crop.shape) <= tile and row.morphotype in pools:
                 pools[row.morphotype].append(crop)
-    order = ["oval-like", "fusiform-like", "triradiate-like"]
     rng = np.random.default_rng(3)
     sheet = np.zeros((len(order) * tile, per_row * tile))
     for r, name in enumerate(order):
@@ -166,6 +173,77 @@ def crop_examples(cells: pd.DataFrame, per_row: int = 8, tile: int = 160) -> np.
             left = c * tile + (tile - crop.shape[1]) // 2
             sheet[top : top + crop.shape[0], left : left + crop.shape[1]] = crop
     return sheet
+
+
+def verify_pre_qc_against_reference(
+    cells: pd.DataFrame,
+    ref_path: Path = DATA / "shape" / "cell_clusters.csv",
+    area_tol_px: float = 1.0,
+    skip: bool = False,
+) -> int:
+    """Verify regenerated pre-QC masks match the reference segmentation IDs and counts.
+
+    Returns the expected post-QC kept cell count from ``ref_path``.
+    """
+    ref = normalize_shape_columns(pd.read_csv(ref_path))
+    expected_kept = len(filter_kept(ref))
+
+    problems: list[str] = []
+    if len(cells) != len(ref):
+        problems.append(f"pre-QC cell count is {len(cells)}, expected {len(ref)}")
+
+    cell_areas = {(r.file, int(r.cell_id)): float(r.area_px) for r in cells.itertuples()}
+    ref_areas = {(r.file, int(r.cell_id)): float(r.area_px) for r in ref.itertuples()}
+
+    for label_name, keys in (
+        ("EXCLUDE", sorted(EXCLUDE)),
+        ("FORCE_TRIRADIATE", sorted(FORCE_TRIRADIATE)),
+    ):
+        missing = [k for k in keys if k not in cell_areas]
+        if missing:
+            problems.append(f"missing {label_name} ID(s): {missing}")
+        area_mismatches = [
+            (k, cell_areas[k], ref_areas[k])
+            for k in keys
+            if k in cell_areas
+            and k in ref_areas
+            and abs(cell_areas[k] - ref_areas[k]) > area_tol_px
+        ]
+        if area_mismatches:
+            problems.append(
+                f"{label_name} area_px differs from {ref_path.name} by > {area_tol_px} px: "
+                f"{area_mismatches}"
+            )
+
+    if problems:
+        message = (
+            "Regenerated mask label IDs shifted relative to the reference segmentation "
+            f"{ref_path} ({'; '.join(problems)}). This usually reflects a Cellpose/PyTorch "
+            "version difference or CPU vs. GPU device difference (the reference segmentation "
+            "used Cellpose-SAM v4.0.6 on CPU). Refusing to silently apply manual "
+            "EXCLUDE/FORCE_TRIRADIATE labels to shifted IDs; pass --skip-qc-check to "
+            "override with a warning if you intentionally re-segmented with custom settings."
+        )
+        if skip:
+            warnings.warn(message, RuntimeWarning, stacklevel=2)
+        else:
+            raise RuntimeError(message)
+
+    return expected_kept
+
+
+def verify_post_qc_count(kept: pd.DataFrame, expected_kept: int, skip: bool = False) -> None:
+    """Verify the post-QC kept count matches the reference (424 cells)."""
+    if len(kept) != expected_kept:
+        message = (
+            f"Post-QC cell count is {len(kept)}, expected {expected_kept} relative to "
+            "data/shape/cell_clusters.csv; regenerated mask label IDs shifted. "
+            "Pass --skip-qc-check to override with a warning."
+        )
+        if skip:
+            warnings.warn(message, RuntimeWarning, stacklevel=2)
+        else:
+            raise RuntimeError(message)
 
 
 def main() -> None:
@@ -184,6 +262,14 @@ def main() -> None:
         default=RESULTS / "cell_clusters_postQC.csv",
         help="Output CSV path when --from-table is set (default: results/cell_clusters_postQC.csv)",
     )
+    parser.add_argument(
+        "--skip-qc-check",
+        action="store_true",
+        help=(
+            "Warn instead of failing if regenerated masks differ from "
+            "data/shape/cell_clusters.csv (use when intentionally re-segmenting)"
+        ),
+    )
     args = parser.parse_args()
     if args.from_table:
         out_path = args.out
@@ -193,13 +279,17 @@ def main() -> None:
         print(f"wrote {len(kept)} post-QC cells to {out_path}")
         return
 
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    cells = carry_review(cluster(load_cells()))
-    cells.to_csv(RESULTS / "cell_clusters.csv", index=False)
+    cells = load_cells()
+    expected_kept = verify_pre_qc_against_reference(cells, skip=args.skip_qc_check)
+    cells = carry_review(cluster(cells))
     kept = filter_kept(cells)
+    verify_post_qc_count(kept, expected_kept, skip=args.skip_qc_check)
+
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    cells.to_csv(RESULTS / "cell_clusters.csv", index=False)
     kept.to_csv(RESULTS / "cell_clusters_postQC.csv", index=False)
     save_outlines(cells)
-    np.save(RESULTS / "cluster_crops.npy", crop_examples(cells))
+    np.save(RESULTS / "cluster_crops.npy", crop_examples(kept))
     print(
         f"\nwrote {RESULTS / 'cell_clusters.csv'}, cell_clusters_postQC.csv, "
         "cell_outlines.npz, cluster_crops.npy"

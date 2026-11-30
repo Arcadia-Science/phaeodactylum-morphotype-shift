@@ -24,7 +24,7 @@ conda activate phaeo-pleo
 pip install -e .
 ```
 
-The original segmentation masks were generated with Cellpose-SAM v4.0.6. Re-running Cellpose-SAM segmentation from raw ND2 files (`scripts/04_segment_brightfield_cells.py`) requires the `segmentation` extra (`cloud-scaled-cell-phenotyping@773f268`, bringing its `worker` dependencies including `arcadia-microscopy-tools`, `cellpose`, and `torch`; [Kraemer and Lane 2026](https://doi.org/10.57844/arcadia-tb5a-ft98), software DOI [10.5281/zenodo.23547346](https://doi.org/10.5281/zenodo.23547346)), pinned in `pyproject.toml`:
+The reference segmentation summarized in `data/shape/cell_clusters.csv` was generated with Cellpose-SAM v4.0.6 on CPU (`make segment`, `use_gpu=False`). Re-running Cellpose-SAM segmentation from raw ND2 files (`scripts/04_segment_brightfield_cells.py`) requires the `segmentation` extra (`cloud-scaled-cell-phenotyping@773f268`, bringing its `worker` dependencies including `arcadia-microscopy-tools`, `cellpose`, and `torch`; [Kraemer and Lane 2026](https://doi.org/10.57844/arcadia-tb5a-ft98), software DOI [10.5281/zenodo.23547346](https://doi.org/10.5281/zenodo.23547346)), pinned in `pyproject.toml`:
 
 ```bash
 pip install -e ".[segmentation]"
@@ -39,7 +39,7 @@ pip install -e ".[segmentation]"
 │   │   ├── cell_clusters.csv              # 436 pre-QC Cellpose-SAM masks and raw k-means clusters
 │   │   ├── cell_clusters_postQC.csv       # 424 post-QC single cells with final shape labels (Figures 3, 4)
 │   │   ├── cell_outlines.npz              # Normalized cell contours for Figure 3B
-│   │   └── cluster_crops.npy              # Example mask silhouettes for Figure 3A
+│   │   └── cluster_crops.npy              # Frozen example mask silhouettes for Figure 3A
 │   ├── chloroplast_cy5_intensity.csv      # 210 Cy5-segmented chloroplasts (Figure 2)
 │   ├── fig1_plate_photos.npz              # Cropped RGB plate thumbnails from S-BIAD4366 (Figure 1A)
 │   ├── hand_counts.csv                    # Manual field tallies of 537 cells (Table 1, Figure 3D)
@@ -70,6 +70,7 @@ pip install -e ".[segmentation]"
 Committed tables and caches in `data/` are frozen reference inputs so a fresh clone can reproduce every statistical summary and figure without downloading raw images. Recomputed outputs are written to `results/` (gitignored, alongside `figures/`):
 
 - In `data/shape/`, `cell_clusters.csv` is the pre-QC 436-row table with raw *k*-means cluster assignments (`morphotype`), while `cell_clusters_postQC.csv` is the post-QC 424-row table used in Figures 3 and 4 — with the 12 excluded multi-cell or non-cell masks removed and the final curated `shape` column (`oval-like`, `fusiform-like`, `triradiate`) applied by `phaeo_pleo.labels.load_post_qc()`. Running `python scripts/05_cluster_cell_shapes.py --from-table` writes `results/cell_clusters_postQC.csv` by default (pass `--out data/shape/cell_clusters_postQC.csv` to overwrite the committed file).
+- `data/shape/cluster_crops.npy` is a frozen artifact curated from the hand-picked `GALLERY` `(file, cell_id)` pairs in `scripts/plotting/plot_fig3_shape_clusters.py` on the first-draft `.npy` masks (`data/original_masks/`). `plot_fig3_shape_clusters.py` only rebuilds that tile sheet from `GALLERY` when the `PHAEO_MASKS` environment variable points to a directory containing those `.npy` masks; otherwise it reads `data/shape/cluster_crops.npy` (or `results/cluster_crops.npy` when `--from-results` is passed).
 - `data/fig1_plate_photos.npz` stores cropped plate thumbnails (`1000 × 850` px `uint8` RGB arrays keyed `f2`, `fpy`, and `mb`) extracted from the three representative Azure 600 RGB plate TIFFs in BioImage Archive study `S-BIAD4366` (`spot_assay_plates_azure600`).
 
 ## Reproducing the analysis and figures
@@ -127,8 +128,8 @@ Individual raw-image steps write to `results/` and `figures/`:
 
 - `scripts/02_quantify_spot_assays.py` writes `results/spot_assay_cy5_quantification.csv` (pass `--out` to override).
 - `scripts/03_quantify_chloroplast_cy5.py` writes `results/chloroplast_cy5_intensity.csv`.
-- `scripts/04_segment_brightfield_cells.py` writes integer label TIFF files and contour overlay JPEG files to `results/masks/`.
-- `scripts/05_cluster_cell_shapes.py` filters debris (under 2.2 μm minor-axis width or 300 px area) and multi-cell clumps (over 7.0 μm maximum inscribed-disc thickness) and writes `results/cell_clusters.csv`, `results/cell_clusters_postQC.csv`, `results/cell_outlines.npz`, and `results/cluster_crops.npy`.
+- `scripts/04_segment_brightfield_cells.py` writes integer label TIFF files and contour overlay JPEG files to `results/masks/` (running on CPU by default via `make segment` with `use_gpu=False`, matching the reference segmentation; pass `--gpu` to request CUDA/MPS).
+- `scripts/05_cluster_cell_shapes.py` filters debris (under 2.2 μm minor-axis width or 300 px area) and multi-cell clumps (over 7.0 μm maximum inscribed-disc thickness), verifies that the regenerated masks match the reference `data/shape/cell_clusters.csv` (436 pre-QC rows, all `EXCLUDE` and `FORCE_TRIRADIATE` `(file, cell_id)` keys with matching `area_px`, and 424 post-QC rows; pass `--skip-qc-check` to override with a warning if intentionally re-segmenting with custom settings), and writes `results/cell_clusters.csv`, `results/cell_clusters_postQC.csv`, `results/cell_outlines.npz`, and `results/cluster_crops.npy` (sampled from the 424 post-QC cells).
 - `scripts/plotting/plot_supp1_spot_rois.py` writes `figures/supp1_spot_rois.{png,svg}` (all eight quantified Day-8 Cy5 plate scans shown at a shared 100–35,000 AU display range with 48-pixel radius circular ROIs overlaid; pass `--from-results` to overlay ROIs from `results/spot_assay_cy5_quantification.csv`).
 
 ## Data availability
@@ -136,14 +137,14 @@ Individual raw-image steps write to `results/` and `figures/`:
 All raw and processed imaging datasets underlying the pub are available in the **BioImage Archive** under accession [S-BIAD4366](https://www.ebi.ac.uk/biostudies/studies/S-BIAD4366) (DOI: [10.6019/S-BIAD4366](https://doi.org/10.6019/S-BIAD4366)), organized into three study components:
 
 1. **`spot_assay_plates_azure600`:** Eight Day-8 true-color RGB plate photographs, eight quantified 16-bit Cy5 chlorophyll fluorescence plate scans, and `spot_assay_cy5_quantification.csv` (three plates each for F/2 and Marine Broth 2216; two plates for supplemented F/2 because `fpy429p3cy5.tif` is a shifted duplicate scan of plate 1 and is excluded).
-2. **`brightfield_morphology_time_series`:** Nine 10-frame brightfield ND2 time series (`2304 × 2304` px, `0.1625 μm/px`; four fields on F/2 and five on supplemented F/2), frame-0 Cellpose-SAM label masks and contour overlays, `cell_clusters.csv`, `hand_counts.csv`, and `three_armed_review.csv`.
+2. **`brightfield_morphology_time_series`:** Nine 10-frame brightfield ND2 time series (`2304 × 2304` px, `0.1625 μm/px`; four fields on F/2 and five on supplemented F/2), `cell_clusters.csv`, `hand_counts.csv`, and `three_armed_review.csv`. `scripts/01_download_raw_data.py` downloads the nine raw `.nd2` files from BIA (first-draft `.npy` masks are fetched only with `--source s3`).
 3. **`chlorophyll_cy5_two_channel_snapshots`:** Eight two-channel (Cy5 chlorophyll autofluorescence and monochrome brightfield) ND2 snapshots (`2304 × 2304` px, `0.1625 μm/px`; four fields per medium) and the Cy5-segmented chloroplast intensity table (*n* = 210 segmented chloroplasts; committed here as `data/chloroplast_cy5_intensity.csv`).
 
 The BioImage Archive replaces `+` with `_plus_` in filenames (for example, `105518_F2_plus_Peptone_YeastExtract_SW_001.nd2`); `phaeo_pleo.config.resolve_raw_path` resolves both naming conventions automatically.
 
 ## Compute specifications
 
-We ran these scripts on macOS (Apple silicon, at least 16 GB of RAM) with Python 3.12. Regenerating all figures and statistical summaries from the committed tables in `data/` takes under 15 s on CPU; re-running Cellpose-SAM segmentation across the nine brightfield fields takes a few minutes on local CPU or Apple-silicon GPU.
+We ran these scripts on macOS (Apple silicon, at least 16 GB of RAM) with Python 3.12. Regenerating all figures and statistical summaries from the committed tables in `data/` takes under 15 s on CPU; re-running Cellpose-SAM segmentation across the nine brightfield fields on CPU (`make segment`, `use_gpu=False`) takes a few minutes.
 
 ## Contributing and license
 

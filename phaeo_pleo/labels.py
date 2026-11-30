@@ -17,8 +17,8 @@ import pandas as pd
 
 from phaeo_pleo.config import DATA
 
-# (file, cell_id) pairs below refer to the masks in the committed segmentation
-# (and the corresponding rows in data/shape/cell_clusters.csv).
+# (file, cell_id) pairs below index the reference Cellpose-SAM v4.0.6 CPU
+# segmentation summarized in data/shape/cell_clusters.csv.
 EXCLUDE = {
     ("105518_F2_SW_001", 12),
     ("105518_F2_SW_001", 18),
