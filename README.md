@@ -74,7 +74,7 @@ Committed tables and caches in `data/` are frozen reference inputs so a fresh cl
 
 - In `data/shape/`, `cell_clusters.csv` is the pre-QC 436-row table with raw *k*-means cluster assignments (`morphotype`), while `cell_clusters_postQC.csv` is the post-QC 424-row table used in Figures 3 and 4 — with the 12 excluded multi-cell or non-cell masks removed and the final curated `shape` column (`oval-like`, `fusiform-like`, `triradiate`) applied by `phaeo_pleo.labels.load_post_qc()`. Running `python scripts/05_cluster_cell_shapes.py --from-table` writes `results/cell_clusters_postQC.csv` by default (pass `--out data/shape/cell_clusters_postQC.csv` to overwrite the committed file).
 - `data/shape/cluster_crops.npy` is the frozen curated Figure 3A gallery assembled from the hand-picked `GALLERY` `(file, cell_id)` pairs in `scripts/plotting/plot_fig3_shape_clusters.py` on the internal first-draft `.npy` masks (`data/original_masks/`, downloaded only via `--source s3`). `plot_fig3_shape_clusters.py` only rebuilds `data/shape/cluster_crops.npy` from `GALLERY` when `PHAEO_MASKS` points to those `.npy` masks (and `--from-results` is not set); otherwise it loads `data/shape/cluster_crops.npy` directly. By contrast, `make recompute` writes a seeded random sample of 8 post-QC masks per final `shape` (`oval-like`, `fusiform-like`, `triradiate`) to `results/cluster_crops.npy`, so Figure 3A's silhouettes differ when plotted with `--from-results`.
-- `data/fig1_plate_photos.npz` stores cropped plate thumbnails (`1000 × 850` px `uint8` RGB arrays keyed `f2`, `fpy`, and `mb`) extracted from the three representative Azure 600 RGB plate TIFFs in BioImage Archive study `S-BIAD4366` (`spot_assay_plates_azure600`).
+- `data/fig1_plate_photos.npz` stores frozen pre-cropped `1000 × 850` px `uint8` RGB display thumbnails (keyed `f2`, `fpy`, and `mb`) for Figure 1A. The eight full raw RGB plate TIFFs (`SPOT_ASSAY_RGB_TIFS`) downloaded from BioImage Archive study `S-BIAD4366` (`spot_assay_plates_azure600`) are archived for visual reference only and are not read or quantified by any script; all quantitative spot-assay measurements come from the paired 16-bit Cy5 TIFFs via `scripts/02_quantify_spot_assays.py`.
 
 ## Reproducing the analysis and figures
 
@@ -135,19 +135,29 @@ Or run the entire end-to-end pipeline from download through `make recompute`:
 make all  # runs: data segment recompute
 ```
 
+On platforms where Cellpose-SAM masks differ slightly from the macOS Apple silicon CPU reference segmentation (for example, Linux/x86 with the same `cellpose==4.0.6` and `torch==2.9.0` pins), `scripts/05_cluster_cell_shapes.py` raises a `RuntimeError` so shifted mask IDs aren't silently mislabeled. Pass `QC_FLAGS=--skip-qc-check` through Make to allow the pipeline to finish with a `RuntimeWarning`:
+
+```bash
+make recompute QC_FLAGS=--skip-qc-check
+# or end-to-end:
+make all QC_FLAGS=--skip-qc-check
+```
+
+When `--skip-qc-check` is active, the pipeline completes, but the hardcoded `EXCLUDE` and `FORCE_TRIRADIATE` `(file, cell_id)` overrides in `phaeo_pleo/labels.py` only align with the reference masks, so post-QC cell counts and shape proportions can shift if any mask label IDs changed.
+
 Individual raw-image steps write to `results/` and `figures/`:
 
 - `scripts/02_quantify_spot_assays.py` writes `results/spot_assay_cy5_quantification.csv` (pass `--out` to override).
 - `scripts/03_quantify_chloroplast_cy5.py` writes `results/chloroplast_cy5_intensity.csv`.
 - `scripts/04_segment_brightfield_cells.py` writes integer label TIFF files and contour overlay JPEG files to `results/masks/` (running on CPU by default via `make segment` with `use_gpu=False`, matching the reference segmentation; pass `--gpu` to request CUDA/MPS).
-- `scripts/05_cluster_cell_shapes.py` filters debris (under 2.2 μm minor-axis width or 300 px area) and multi-cell clumps (over 7.0 μm maximum inscribed-disc thickness), verifies that the regenerated masks match the reference `data/shape/cell_clusters.csv` (436 pre-QC rows, all `EXCLUDE` and `FORCE_TRIRADIATE` `(file, cell_id)` keys with matching `area_px`, and 424 post-QC rows; pass `--skip-qc-check` to override with a warning if intentionally re-segmenting with custom settings), and writes `results/cell_clusters.csv`, `results/cell_clusters_postQC.csv`, `results/cell_outlines.npz`, and `results/cluster_crops.npy` (a seeded random sample of 8 post-QC masks per final `shape`, so Figure 3A differs in `--from-results` mode). The internal-only `carry_review` precision/recall overlap check against `data/original_masks/` (downloaded only with `--source s3`) is skipped automatically when those first-draft masks are absent and is not required for `make analysis`, `make figures`, or `make recompute`.
+- `scripts/05_cluster_cell_shapes.py` filters debris (under 2.2 μm minor-axis width or 300 px area) and multi-cell clumps (over 7.0 μm maximum inscribed-disc thickness), verifies that the regenerated masks match the reference `data/shape/cell_clusters.csv` (436 pre-QC rows, all `EXCLUDE` and `FORCE_TRIRADIATE` `(file, cell_id)` keys with matching `area_px`, and 424 post-QC rows; pass `--skip-qc-check` or `QC_FLAGS=--skip-qc-check` to override with a warning if intentionally re-segmenting or running on another platform), and writes `results/cell_clusters.csv`, `results/cell_clusters_postQC.csv`, `results/cell_outlines.npz`, and `results/cluster_crops.npy` (a seeded random sample of 8 post-QC masks per final `shape`, so Figure 3A differs in `--from-results` mode). The internal-only `carry_review` precision/recall overlap check against `data/original_masks/` (downloaded only with `--source s3`) is skipped automatically when those first-draft masks are absent and is not required for `make analysis`, `make figures`, or `make recompute`.
 - `scripts/plotting/plot_supp1_spot_rois.py` writes `figures/supp1_spot_rois.{png,svg}` (all eight quantified Day-8 Cy5 plate scans shown at a shared 100–35,000 AU display range with 48-pixel radius circular ROIs overlaid; pass `--from-results` to overlay ROIs from `results/spot_assay_cy5_quantification.csv`).
 
 ## Data availability
 
 All raw and processed imaging datasets underlying the pub are available in the **BioImage Archive** under accession [S-BIAD4366](https://www.ebi.ac.uk/biostudies/studies/S-BIAD4366) (DOI: [10.6019/S-BIAD4366](https://doi.org/10.6019/S-BIAD4366)), organized into three study components:
 
-1. **`spot_assay_plates_azure600`:** Eight Day-8 true-color RGB plate photographs, eight quantified 16-bit Cy5 chlorophyll fluorescence plate scans, and `spot_assay_cy5_quantification.csv` (three plates each for F/2 and Marine Broth 2216; two plates for supplemented F/2 because `fpy429p3cy5.tif` is a shifted duplicate scan of plate 1 and is excluded).
+1. **`spot_assay_plates_azure600`:** Eight Day-8 true-color RGB plate photographs (archived for visual reference only; unquantified), eight quantified 16-bit Cy5 chlorophyll fluorescence plate scans, and `spot_assay_cy5_quantification.csv` (three plates each for F/2 and Marine Broth 2216; two plates for supplemented F/2 because `fpy429p3cy5.tif` is a shifted duplicate scan of plate 1 and is excluded).
 2. **`brightfield_morphology_time_series`:** Nine 10-frame brightfield ND2 time series (`2304 × 2304` px, `0.1625 μm/px`; four fields on F/2 and five on supplemented F/2), `cell_clusters.csv`, `hand_counts.csv`, and `three_armed_review.csv`. `scripts/01_download_raw_data.py` downloads the nine raw `.nd2` files from BIA (first-draft `.npy` masks are fetched only with `--source s3`).
 3. **`chlorophyll_cy5_two_channel_snapshots`:** Eight two-channel (Cy5 chlorophyll autofluorescence and monochrome brightfield) ND2 snapshots (`2304 × 2304` px, `0.1625 μm/px`; four fields per medium) and the Cy5-segmented chloroplast intensity table (*n* = 210 segmented chloroplasts; committed here as `data/chloroplast_cy5_intensity.csv`).
 

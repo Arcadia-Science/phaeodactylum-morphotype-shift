@@ -38,7 +38,9 @@ CY5_FIELDS = {
     ],
 }
 
-# Day-8 Azure 600 spot-assay plate TIFFs (8 quantified 16-bit Cy5 scans + 8 RGB photos).
+# Day-8 Azure 600 spot-assay plate TIFFs: 8 quantified 16-bit Cy5 scans plus 8 RGB plate
+# photographs archived in S-BIAD4366 for visual reference only (unquantified; Figure 1A uses
+# the frozen pre-cropped thumbnails in data/fig1_plate_photos.npz).
 SPOT_ASSAY_CY5_TIFS = (
     "f2429p1cy5.tif",
     "f2429p2cy5.tif",
