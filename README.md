@@ -24,7 +24,9 @@ conda activate phaeo-pleo
 pip install -e .
 ```
 
-The reference segmentation summarized in `data/shape/cell_clusters.csv` was generated with Cellpose-SAM v4.0.6 on CPU (`make segment`, `use_gpu=False`). Re-running Cellpose-SAM segmentation from raw ND2 files (`scripts/04_segment_brightfield_cells.py`) requires the `segmentation` extra (`cloud-scaled-cell-phenotyping@773f268`, bringing its `worker` dependencies including `arcadia-microscopy-tools`, `cellpose`, and `torch`; [Kraemer and Lane 2026](https://doi.org/10.57844/arcadia-tb5a-ft98), software DOI [10.5281/zenodo.23547346](https://doi.org/10.5281/zenodo.23547346)), pinned in `pyproject.toml`:
+To pin the exact Python 3.12 package versions verified for the main analysis and plotting path, optionally install `requirements.lock` before `pip install -e .` (`pip install -r requirements.lock`).
+
+The reference segmentation summarized in `data/shape/cell_clusters.csv` was generated with Cellpose-SAM v4.0.6 on CPU (`make segment`, `use_gpu=False`). Re-running Cellpose-SAM segmentation from raw ND2 files (`scripts/04_segment_brightfield_cells.py`) requires the `segmentation` extra (`cloud-scaled-cell-phenotyping@773f2684eaf1a3b709ac256a6074af0969d539a2`, `cellpose==4.0.6`, and `torch==2.9.0`, bringing `analysis.segment` and `arcadia-microscopy-tools`; [Kraemer and Lane 2026](https://doi.org/10.57844/arcadia-tb5a-ft98), software DOI [10.5281/zenodo.23547346](https://doi.org/10.5281/zenodo.23547346)), pinned in `pyproject.toml`:
 
 ```bash
 pip install -e ".[segmentation]"
@@ -64,13 +66,14 @@ pip install -e ".[segmentation]"
 ├── LICENSE
 ├── Makefile
 ├── README.md
-└── pyproject.toml
+├── pyproject.toml
+└── requirements.lock
 ```
 
 Committed tables and caches in `data/` are frozen reference inputs so a fresh clone can reproduce every statistical summary and figure without downloading raw images. Recomputed outputs are written to `results/` (gitignored, alongside `figures/`):
 
 - In `data/shape/`, `cell_clusters.csv` is the pre-QC 436-row table with raw *k*-means cluster assignments (`morphotype`), while `cell_clusters_postQC.csv` is the post-QC 424-row table used in Figures 3 and 4 — with the 12 excluded multi-cell or non-cell masks removed and the final curated `shape` column (`oval-like`, `fusiform-like`, `triradiate`) applied by `phaeo_pleo.labels.load_post_qc()`. Running `python scripts/05_cluster_cell_shapes.py --from-table` writes `results/cell_clusters_postQC.csv` by default (pass `--out data/shape/cell_clusters_postQC.csv` to overwrite the committed file).
-- `data/shape/cluster_crops.npy` is a frozen artifact curated from the hand-picked `GALLERY` `(file, cell_id)` pairs in `scripts/plotting/plot_fig3_shape_clusters.py` on the first-draft `.npy` masks (`data/original_masks/`). `plot_fig3_shape_clusters.py` only rebuilds that tile sheet from `GALLERY` when the `PHAEO_MASKS` environment variable points to a directory containing those `.npy` masks; otherwise it reads `data/shape/cluster_crops.npy` (or `results/cluster_crops.npy` when `--from-results` is passed).
+- `data/shape/cluster_crops.npy` is the frozen curated Figure 3A gallery assembled from the hand-picked `GALLERY` `(file, cell_id)` pairs in `scripts/plotting/plot_fig3_shape_clusters.py` on the internal first-draft `.npy` masks (`data/original_masks/`, downloaded only via `--source s3`). `plot_fig3_shape_clusters.py` only rebuilds `data/shape/cluster_crops.npy` from `GALLERY` when `PHAEO_MASKS` points to those `.npy` masks (and `--from-results` is not set); otherwise it loads `data/shape/cluster_crops.npy` directly. By contrast, `make recompute` writes a seeded random sample of 8 post-QC masks per final `shape` (`oval-like`, `fusiform-like`, `triradiate`) to `results/cluster_crops.npy`, so Figure 3A's silhouettes differ when plotted with `--from-results`.
 - `data/fig1_plate_photos.npz` stores cropped plate thumbnails (`1000 × 850` px `uint8` RGB arrays keyed `f2`, `fpy`, and `mb`) extracted from the three representative Azure 600 RGB plate TIFFs in BioImage Archive study `S-BIAD4366` (`spot_assay_plates_azure600`).
 
 ## Reproducing the analysis and figures
@@ -95,6 +98,14 @@ Pass `--from-results` to any plotting script (`plot_fig1_spot_assays.py`, `plot_
 The published versions of Figures 1–4 were laid out and styled in Adobe Illustrator from these SVG panels (adding the morphotype diagram in Figure 3A, morphotype icons in Figure 4, and publication color palettes and headers).
 
 Because all imaged fields for a medium come from one well of one culture (*N* = 1), the two-sided Mann–Whitney *U* *p*-values in Figures 2 and 4 and the chi-square test in `scripts/06_summarize_hand_counts.py` describe separation among cells or chloroplasts within those wells rather than replication across independent cultures.
+
+### Expected outputs
+
+Running `make analysis` on the committed tables in `data/` prints and writes these exact reference values:
+
+- **Chloroplast Cy5 intensity (`scripts/03_quantify_chloroplast_cy5.py --from-table`, Figure 2):** *n* = 131 chloroplasts on F/2 (median 1.00) vs. *n* = 79 on supplemented F/2 (median 0.78); two-sided Mann–Whitney *U* = 7,882, *p* = 2.21e-10.
+- **Post-QC single-cell morphometry (`scripts/05_cluster_cell_shapes.py --from-table`, Figures 3–4):** 424 post-QC cells (from 436 pre-QC masks) — 264 on F/2 (`182` oval-like, `57` fusiform-like, `25` triradiate) and 160 on supplemented F/2 (`31` oval-like, `70` fusiform-like, `59` triradiate).
+- **Hand-counted morphotypes (`scripts/06_summarize_hand_counts.py`, Table 1 and Figure 3D):** 537 cells — 362 on F/2 (`162` oval, `140` fusiform, `60` triradiate) and 175 on supplemented F/2 (`14` oval, `76` fusiform, `85` triradiate); χ² = 94.0, df = 2, *p* = 3.9e-21 (`results/table1_hand_counts.csv`).
 
 ### Re-running from raw image files
 
@@ -129,7 +140,7 @@ Individual raw-image steps write to `results/` and `figures/`:
 - `scripts/02_quantify_spot_assays.py` writes `results/spot_assay_cy5_quantification.csv` (pass `--out` to override).
 - `scripts/03_quantify_chloroplast_cy5.py` writes `results/chloroplast_cy5_intensity.csv`.
 - `scripts/04_segment_brightfield_cells.py` writes integer label TIFF files and contour overlay JPEG files to `results/masks/` (running on CPU by default via `make segment` with `use_gpu=False`, matching the reference segmentation; pass `--gpu` to request CUDA/MPS).
-- `scripts/05_cluster_cell_shapes.py` filters debris (under 2.2 μm minor-axis width or 300 px area) and multi-cell clumps (over 7.0 μm maximum inscribed-disc thickness), verifies that the regenerated masks match the reference `data/shape/cell_clusters.csv` (436 pre-QC rows, all `EXCLUDE` and `FORCE_TRIRADIATE` `(file, cell_id)` keys with matching `area_px`, and 424 post-QC rows; pass `--skip-qc-check` to override with a warning if intentionally re-segmenting with custom settings), and writes `results/cell_clusters.csv`, `results/cell_clusters_postQC.csv`, `results/cell_outlines.npz`, and `results/cluster_crops.npy` (sampled from the 424 post-QC cells).
+- `scripts/05_cluster_cell_shapes.py` filters debris (under 2.2 μm minor-axis width or 300 px area) and multi-cell clumps (over 7.0 μm maximum inscribed-disc thickness), verifies that the regenerated masks match the reference `data/shape/cell_clusters.csv` (436 pre-QC rows, all `EXCLUDE` and `FORCE_TRIRADIATE` `(file, cell_id)` keys with matching `area_px`, and 424 post-QC rows; pass `--skip-qc-check` to override with a warning if intentionally re-segmenting with custom settings), and writes `results/cell_clusters.csv`, `results/cell_clusters_postQC.csv`, `results/cell_outlines.npz`, and `results/cluster_crops.npy` (a seeded random sample of 8 post-QC masks per final `shape`, so Figure 3A differs in `--from-results` mode). The internal-only `carry_review` precision/recall overlap check against `data/original_masks/` (downloaded only with `--source s3`) is skipped automatically when those first-draft masks are absent and is not required for `make analysis`, `make figures`, or `make recompute`.
 - `scripts/plotting/plot_supp1_spot_rois.py` writes `figures/supp1_spot_rois.{png,svg}` (all eight quantified Day-8 Cy5 plate scans shown at a shared 100–35,000 AU display range with 48-pixel radius circular ROIs overlaid; pass `--from-results` to overlay ROIs from `results/spot_assay_cy5_quantification.csv`).
 
 ## Data availability
