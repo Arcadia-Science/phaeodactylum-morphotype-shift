@@ -1,0 +1,13 @@
+# Exact PyPI versions verified on Python 3.12 for the core analysis and plotting path
+# (make analysis && make figures). Install optionally with:
+#   pip install -r requirements.lock
+arcadia-pycolor==0.8.0
+matplotlib==3.11.2
+nd2==0.12.0
+numpy==2.3.5
+pandas==3.1.1
+pillow==13.0.0
+scikit-image==0.26.0
+scikit-learn==1.9.1
+scipy==1.18.1
+tifffile==2026.11.16

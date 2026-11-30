@@ -136,23 +136,25 @@ def draw_mask_markers(ax, cells: pd.DataFrame, outlines) -> int:
     return len(kept)
 
 
-def example_sheet(cells: pd.DataFrame, mask_dir: Path) -> np.ndarray:
-    """Tile the published example masks, one row per shape, at camera scale."""
-    wanted = {(file, cell_id) for pairs in GALLERY.values() for file, cell_id in pairs}
+def example_sheet(mask_dir: Path) -> np.ndarray:
+    """Tile the published example masks from first-draft .npy files at camera scale."""
+    files = sorted({file for pairs in GALLERY.values() for file, _ in pairs})
+    masks = {file: np.load(mask_dir / f"{file}.npy", allow_pickle=True) for file in files}
     crops: dict[tuple[str, int], np.ndarray] = {}
-    for file, block in cells.groupby("file"):
-        mask = np.load(mask_dir / f"{file}.npy")
-        for cell in block.itertuples():
-            key = (file, int(cell.cell_id))
-            if key not in wanted:
+    missing: list[tuple[str, int]] = []
+    for pairs in GALLERY.values():
+        for file, cell_id in pairs:
+            key = (file, cell_id)
+            if key in crops:
                 continue
-            ys, xs = np.nonzero(mask == int(cell.cell_id))
+            mask = masks[file]
+            ys, xs = np.nonzero(mask == cell_id)
             if len(ys) == 0:
+                missing.append(key)
                 continue
-            crops[key] = mask[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1] == int(cell.cell_id)
-    missing = wanted - set(crops)
+            crops[key] = mask[ys.min() : ys.max() + 1, xs.min() : xs.max() + 1] == cell_id
     if missing:
-        raise KeyError(f"example masks not found: {sorted(missing)}")
+        raise KeyError(f"example masks not found in {mask_dir}: {sorted(missing)}")
     sheet = np.zeros((len(SHAPES) * TILE, PER_ROW * TILE))
     for row, name in enumerate(SHAPES):
         for column, key in enumerate(GALLERY[name]):
@@ -177,11 +179,11 @@ def main() -> None:
     cache_dir = RESULTS if args.from_results else DATA / "shape"
     cells = load_post_qc(source_dir)
     sheet_path = cache_dir / "cluster_crops.npy"
-    # Only rebuild the GALLERY tile sheet when PHAEO_MASKS points to the first-draft .npy
-    # masks; otherwise load the frozen data/shape/cluster_crops.npy (or results/cluster_crops.npy).
+    # Only rebuild the GALLERY tile sheet when PHAEO_MASKS points to the internal first-draft
+    # .npy masks (and not in --from-results mode); otherwise load cluster_crops.npy directly.
     mask_env = os.environ.get("PHAEO_MASKS")
-    if mask_env and Path(mask_env).is_dir():
-        sheet = example_sheet(cells, Path(mask_env))
+    if not args.from_results and mask_env and Path(mask_env).is_dir():
+        sheet = example_sheet(Path(mask_env))
         sheet_path.parent.mkdir(parents=True, exist_ok=True)
         np.save(sheet_path, sheet)
     else:

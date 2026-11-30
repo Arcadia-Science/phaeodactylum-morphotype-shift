@@ -42,6 +42,7 @@ from phaeo_pleo.config import (
 from phaeo_pleo.labels import (
     EXCLUDE,
     FORCE_TRIRADIATE,
+    SHAPES,
     filter_kept,
     load_kept,
     normalize_shape_columns,
@@ -154,19 +155,20 @@ def save_outlines(cells: pd.DataFrame) -> None:
 
 
 def crop_examples(cells: pd.DataFrame, per_row: int = 8, tile: int = 160) -> np.ndarray:
-    """Tile a random draw of post-QC masks per cluster (fixed seed) from two fields."""
-    order = ["oval-like", "fusiform-like", "triradiate-like"]
-    pools = {name: [] for name in order}
+    """Tile a random draw of post-QC masks per final shape (fixed seed) from two fields."""
+    pools = {shape: [] for shape in SHAPES}
     for name in ("105518_F2+Peptone_YeastExtract_SW_001", "105518_F2_SW_001"):
         mask = load_mask(name)
-        for row in cells[cells.file == name].itertuples():
-            crop = crop_of(mask, row)
-            if max(crop.shape) <= tile and row.morphotype in pools:
-                pools[row.morphotype].append(crop)
+        field_cells = cells[cells.file == name]
+        for shape in SHAPES:
+            for row in field_cells[field_cells["shape"] == shape].itertuples():
+                crop = crop_of(mask, row)
+                if max(crop.shape) <= tile:
+                    pools[shape].append(crop)
     rng = np.random.default_rng(3)
-    sheet = np.zeros((len(order) * tile, per_row * tile))
-    for r, name in enumerate(order):
-        pool = pools[name]
+    sheet = np.zeros((len(SHAPES) * tile, per_row * tile))
+    for r, shape in enumerate(SHAPES):
+        pool = pools[shape]
         for c, pick in enumerate(rng.choice(len(pool), min(per_row, len(pool)), replace=False)):
             crop = pool[pick]
             top = r * tile + (tile - crop.shape[0]) // 2
