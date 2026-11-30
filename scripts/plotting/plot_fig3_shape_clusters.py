@@ -8,6 +8,13 @@ cells, or no cell, are left out.
 cell's own outline as the marker where it fits and marginal kernel density curves
 comparing F/2 against F/2 + peptone + yeast extract; (C) these shape counts by medium;
 (D) the hand count of the same fields.
+
+Panel (A) reads ``data/shape/cluster_crops.npy`` by default, a frozen artifact curated
+from the hand-picked ``GALLERY`` ``(file, cell_id)`` pairs on the first-draft ``.npy``
+masks (``data/original_masks/``). Those IDs are only re-extracted when the
+``PHAEO_MASKS`` environment variable points to a directory containing those ``.npy``
+masks; otherwise the script uses the frozen ``data/shape/cluster_crops.npy`` (or
+``results/cluster_crops.npy`` when ``--from-results`` is passed).
 """
 
 import argparse
@@ -44,6 +51,8 @@ SOLIDITY_LIMITS = (0.45, 1.0)
 
 OUT_PNG = FIGURES / "fig3_shape_clusters.png"
 
+# Hand-picked (file, cell_id) pairs from the first-draft .npy masks used to build the
+# frozen data/shape/cluster_crops.npy artifact (re-extracted only if PHAEO_MASKS is set).
 GALLERY = {
     "oval-like": [
         ("105518_F2_SW_001", 36),
@@ -168,6 +177,8 @@ def main() -> None:
     cache_dir = RESULTS if args.from_results else DATA / "shape"
     cells = load_post_qc(source_dir)
     sheet_path = cache_dir / "cluster_crops.npy"
+    # Only rebuild the GALLERY tile sheet when PHAEO_MASKS points to the first-draft .npy
+    # masks; otherwise load the frozen data/shape/cluster_crops.npy (or results/cluster_crops.npy).
     mask_env = os.environ.get("PHAEO_MASKS")
     if mask_env and Path(mask_env).is_dir():
         sheet = example_sheet(cells, Path(mask_env))
