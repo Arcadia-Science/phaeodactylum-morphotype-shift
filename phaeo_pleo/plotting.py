@@ -5,39 +5,35 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import arcadia_pycolor as apc
 import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
+
+from phaeo_pleo import pubfig as pf
 
 
 def setup_style() -> None:
-    """Load Arcadia colors, fonts, and print styles."""
-    apc.mpl.setup()
-    if getattr(apc.mpl, "_is_arcadia_font_set_available", lambda: False)():
-        plt.rcParams["mathtext.fontset"] = "custom"
-        plt.rcParams["mathtext.rm"] = "Atkinson Hyperlegible Next"
-        plt.rcParams["mathtext.it"] = "Atkinson Hyperlegible Next:italic"
-        plt.rcParams["mathtext.bf"] = "Atkinson Hyperlegible Next:bold"
-        plt.rcParams["mathtext.sf"] = "Atkinson Hyperlegible Next"
-        plt.rcParams["mathtext.tt"] = "Atkinson Hyperlegible Mono"
+    """Load Arcadia colors, fonts, and pub-figure print styles."""
+    pf.setup(screen_dpi=72)
+
+
+def save_figure(
+    fig: Figure,
+    path: Path,
+    png_background: str = "white",
+) -> list[Path]:
+    """Save transparent SVG and PDF plus a 300 DPI PNG on a readable background."""
+    out = pf.save(
+        fig,
+        path.with_suffix(""),
+        background="transparent",
+        png_background=png_background,
+        formats=("svg", "pdf", "png"),
+        png_dpi=300,
+    )
+    plt.close(fig)
+    return out
 
 
 def save_untemplated(path: Path) -> None:
-    """Save 300 DPI PNG and editable SVG with the Arcadia print settings."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    svg = path.with_suffix(".svg")
-    plt.savefig(path, **apc.mpl.SAVEFIG_KWARGS_PRINT)
-    plt.savefig(svg, **apc.mpl.SAVEFIG_KWARGS_PRINT)
-    fixer = getattr(apc.mpl, "_fix_svg_fonts_for_illustrator", None)
-    if fixer is not None:
-        fixer(str(svg))
-    plt.close()
-    _flatten(path)
-
-
-def _flatten(png: Path) -> None:
-    from PIL import Image
-
-    image = Image.open(png).convert("RGBA")
-    flat = Image.new("RGB", image.size, (255, 255, 255))
-    flat.paste(image, mask=image.split()[-1])
-    flat.save(png, dpi=(300, 300))
+    """Backwards-compatible wrapper saving the current figure via ``save_figure``."""
+    save_figure(plt.gcf(), path)
