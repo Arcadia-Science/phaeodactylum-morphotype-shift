@@ -3,83 +3,101 @@
 Uses the same 424 single cells as Figure 3. Produces a combined 3 x 3 figure
 (rows: oval-like, fusiform-like, triradiate; columns: cell area, minor-axis
 width, circularity). Because all fields in a medium come from one culture in
-one well (biological N = 1), the p-value on each panel is the two-sided
-Mann-Whitney U test across cells of that shape.
+one well (biological N = 1), no significance brackets are drawn across pooled cells.
 """
 
+from __future__ import annotations
 import argparse
 
 import arcadia_pycolor as apc
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.lines import Line2D
 from scipy.stats import gaussian_kde, levene, mannwhitneyu
 
+from phaeo_pleo import pubfig as pf
 from phaeo_pleo.config import DATA, FIGURES, MEDIA, RESULTS
 from phaeo_pleo.labels import SHAPES, load_post_qc
-from phaeo_pleo.plotting import save_untemplated, setup_style
+from phaeo_pleo.plotting import save_figure, setup_style
 
 PANELS = [
-    ("area_um2", "Cell area (\u03bcm\u00b2)"),
-    ("width_um", "Minor-axis width (\u03bcm)"),
-    ("circularity", "Circularity (4\u03c0\u00b7area / perimeter\u00b2)"),
+    ("area_um2", "Cell area (μm²)"),
+    ("width_um", "Minor-axis width (μm)"),
+    ("circularity", "Circularity\n(4π·area / perimeter²)"),
 ]
-MEDIUM_COLORS = {MEDIA[0]: apc.aegean, MEDIA[1]: apc.amber}
+MEDIUM_COLORS = {MEDIA[0]: str(apc.aegean), MEDIA[1]: str(apc.amber)}
+MEDIUM_EDGES = {MEDIA[0]: str(apc.lapis), MEDIA[1]: str(apc.umber)}
+SHAPE_COLORS = {
+    "oval-like": str(apc.seaweed),
+    "fusiform-like": str(apc.aegean),
+    "triradiate": str(apc.amber),
+}
+SHAPE_EDGES = {
+    "oval-like": str(apc.seaweed),
+    "fusiform-like": str(apc.aegean),
+    "triradiate": str(apc.umber),
+}
+SHAPE_DISPLAY = {
+    "oval-like": "Oval-like",
+    "fusiform-like": "Fusiform-like",
+    "triradiate": "Triradiate",
+}
 COMBINED_FILE = FIGURES / "fig4_cell_dimensions.png"
-
-
-def _format_p(p: float) -> str:
-    if p < 0.001:
-        return "$p$ < 0.001"
-    return f"$p$ = {p:.3f}"
 
 
 def _strip(ax, groups: list[np.ndarray], rng) -> None:
     for x, (values, medium) in enumerate(zip(groups, MEDIA, strict=True)):
-        color = str(MEDIUM_COLORS[medium])
+        color = MEDIUM_COLORS[medium]
+        edge = MEDIUM_EDGES[medium]
         kde = gaussian_kde(values)
         ys = np.linspace(values.min(), values.max(), 200)
         scale = 0.32 / max(kde(ys).max(), 1e-9)
         widths = kde(ys) * scale
-        ax.fill_betweenx(ys, x - widths, x + widths, color=color, alpha=0.22, lw=1, edgecolor=color)
+        ax.fill_betweenx(
+            ys,
+            x - widths,
+            x + widths,
+            facecolor=color,
+            alpha=0.25,
+            lw=1.0,
+            edgecolor=edge,
+        )
         jitter = rng.uniform(-1, 1, len(values)) * kde(values) * scale * 0.85
-        ax.scatter(x + jitter, values, s=8, color=color, alpha=0.65, linewidths=0, zorder=3)
+        ax.scatter(
+            x + jitter,
+            values,
+            s=10,
+            color=color,
+            edgecolors=edge,
+            linewidths=0.35,
+            alpha=0.72,
+            zorder=3,
+        )
         q1, median, q3 = np.percentile(values, [25, 50, 75])
-        ax.vlines(x, q1, q3, color=str(apc.charcoal), lw=2.4, zorder=4)
-        ax.scatter([x], [median], s=22, color="white", edgecolors=str(apc.charcoal), zorder=5)
+        ax.vlines(x, q1, q3, color=str(apc.crow), lw=2.4, zorder=4)
+        ax.scatter([x], [median], s=24, color="white", edgecolors=str(apc.crow), lw=1.0, zorder=5)
 
 
 def _draw_panel(
-    ax, block: pd.DataFrame, column: str, ylabel: str, rng, title: str | None = None
+    ax,
+    block: pd.DataFrame,
+    column: str,
+    ylabel: str,
+    rng,
 ) -> None:
-    ticks = ["F/2", "F/2 + peptone\n+ yeast extract"]
+    ticks = ["F/2", "+ peptone\n+ YE"]
     groups = [block.loc[block.medium == medium, column] for medium in MEDIA]
-    pooled = mannwhitneyu(*groups)
     arrays = [group.to_numpy() for group in groups]
     _strip(ax, arrays, rng)
     top = float(np.max(np.concatenate(arrays)))
     span = float(top - np.min(np.concatenate(arrays)))
-    bar_low = top + span * 0.04
-    bar_high = top + span * 0.10
-    ax.plot([0, 0, 1, 1], [bar_low, bar_high, bar_high, bar_low], color="black", lw=0.8)
-    ax.text(
-        0.5,
-        bar_high + span * 0.02,
-        _format_p(pooled.pvalue),
-        ha="center",
-        va="bottom",
-        fontsize=8,
-    )
+
     counts = [int((block.medium == medium).sum()) for medium in MEDIA]
     ax.set_xticks([0, 1])
     ax.set_xticklabels([f"{label}\nn = {n}" for label, n in zip(ticks, counts, strict=True)])
     ax.set_xlim(-0.65, 1.65)
     ax.set_ylabel(ylabel)
-    if title:
-        ax.set_title(title)
     low, _high = ax.get_ylim()
-    ax.set_ylim(low, bar_high + span * 0.20)
+    ax.set_ylim(low, top + span * 0.08)
     apc.mpl.style_plot(ax, monospaced_axes="y", categorical_axes="x")
 
 
@@ -101,50 +119,76 @@ def log_shape_stats(cells: pd.DataFrame, shape: str) -> None:
 
 def plot_combined(cells: pd.DataFrame) -> None:
     setup_style()
-    width, height = apc.mpl.get_figure_dimensions("full_wide")
-    fig, axes = plt.subplots(
-        len(SHAPES),
-        len(PANELS),
-        figsize=(width * 1.05, height * 2.85),
-        layout="constrained",
+    fig, axes = pf.figure("full_wide", height_px=1030, nrows=len(SHAPES), ncols=len(PANELS))
+    fig.get_layout_engine().set(
+        rect=(0.01, 0.01, 0.99, 0.955),
+        h_pad=0.10,
+        w_pad=0.08,
+        hspace=0.10,
+        wspace=0.08,
     )
-    fig.get_layout_engine().set(rect=(0.02, 0.02, 0.98, 0.98))
     rng = np.random.default_rng(2)
-    letters = "ABCDEFGHI"
-    idx = 0
+    row_letters = "ABC"
+    dot_x = {"oval-like": 0.30, "fusiform-like": 0.25, "triradiate": 0.30}
     for r, shape in enumerate(SHAPES):
         block = cells[cells["shape"] == shape]
         for c, (column, ylabel) in enumerate(PANELS):
             ax = axes[r, c]
-            _draw_panel(ax, block, column, ylabel, rng, title=f"{shape}" if c == 1 else None)
-            ax.text(
-                -0.18,
-                1.05,
-                letters[idx],
-                transform=ax.transAxes,
-                fontweight="bold",
-                va="bottom",
-            )
-            idx += 1
-    fig.legend(
-        handles=[
-            Line2D(
-                [0],
-                [0],
-                marker="o",
-                color="none",
-                markerfacecolor=str(MEDIUM_COLORS[m]),
-                markersize=6,
-                label=m,
-            )
-            for m in MEDIA
-        ],
+            _draw_panel(ax, block, column, ylabel, rng)
+            if c == 0:
+                pf.panel_letter(ax, row_letters[r], dx=-74, dy=10)
+            if c == 1:
+                # Row morphotype facet label with colored swatch dot (black text, no title)
+                dx_dot = dot_x[shape]
+                ax.plot(
+                    [dx_dot],
+                    [1.10],
+                    transform=ax.transAxes,
+                    marker="o",
+                    ms=8,
+                    color=SHAPE_COLORS[shape],
+                    markeredgecolor=SHAPE_EDGES[shape],
+                    markeredgewidth=0.9 if shape == "triradiate" else 0.0,
+                    ls="none",
+                    clip_on=False,
+                )
+                ax.text(
+                    dx_dot + 0.05,
+                    1.10,
+                    SHAPE_DISPLAY[shape],
+                    transform=ax.transAxes,
+                    ha="left",
+                    va="center",
+                    fontsize=15,
+                    fontweight="medium",
+                    color=str(apc.black),
+                )
+
+    handles = [
+        pf.swatch(
+            MEDIUM_COLORS[m],
+            m,
+            kind="dot",
+            ms=8,
+            markeredgecolor=MEDIUM_EDGES[m],
+            markeredgewidth=0.8,
+        )
+        for m in MEDIA
+    ]
+    leg = fig.legend(
+        handles=handles,
         frameon=False,
         loc="outside lower center",
         ncol=2,
+        columnspacing=2.0,
+        handletextpad=0.5,
     )
-    save_untemplated(COMBINED_FILE)
-    print(f"wrote {COMBINED_FILE} and {COMBINED_FILE.with_suffix('.svg')}")
+    apc.mpl.capitalize_legend_text(leg)
+    save_figure(fig, COMBINED_FILE, png_background="white")
+    print(
+        f"wrote {COMBINED_FILE}, {COMBINED_FILE.with_suffix('.svg')}, "
+        f"and {COMBINED_FILE.with_suffix('.pdf')}"
+    )
 
 
 def main() -> None:

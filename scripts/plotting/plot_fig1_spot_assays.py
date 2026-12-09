@@ -8,11 +8,11 @@ RGB plate TIFFs (SPOT_ASSAY_RGB_TIFS) in BioImage Archive study S-BIAD4366 are
 archived for visual reference only and are not quantified or re-cropped here.
 
 Panel B is the background-subtracted mean Cy5 inside each 48-pixel spot ROI
-(mean ± SEM; n = 3 plates for F/2 and Marine Broth, n = 2 for the supplemented
-medium because the third file is a second scan of the first plate), quantified from
-the paired 16-bit Cy5 TIFFs by scripts/02_quantify_spot_assays.py and read from
-data/spot_assay_cy5_quantification.csv by default (or results/ when passed
---from-results).
+(individual plate replicates overlaid behind mean ± SEM; n = 3 plates for F/2 and
+Marine Broth, n = 2 for the supplemented medium because the third file is a second scan
+of the first plate), quantified from the paired 16-bit Cy5 TIFFs by
+scripts/02_quantify_spot_assays.py and read from data/spot_assay_cy5_quantification.csv
+by default (or results/ when passed --from-results).
 """
 
 from __future__ import annotations
@@ -25,17 +25,24 @@ import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
 
+from phaeo_pleo import pubfig as pf
 from phaeo_pleo.config import DATA, FIGURES, RESULTS
-from phaeo_pleo.plotting import save_untemplated, setup_style
+from phaeo_pleo.plotting import save_figure, setup_style
 
 STRAINS = ["UTEX 646", "CCMP 2560", "CCAP 1055/1", "CCAP 1055/18"]
 DILUTIONS = ["1:1", "1:10", "1:100", "1:1k", "1:10k", "1:100k"]
 
 STRAIN_COLORS = {
-    "UTEX 646": "#5088c5",
-    "CCMP 2560": "#f28360",
-    "CCAP 1055/1": "#3b9886",
-    "CCAP 1055/18": "#f7b846",
+    "UTEX 646": str(apc.aegean),
+    "CCMP 2560": str(apc.amber),
+    "CCAP 1055/1": str(apc.seaweed),
+    "CCAP 1055/18": str(apc.canary),
+}
+STRAIN_OUTLINES = {
+    "UTEX 646": str(apc.aegean),
+    "CCMP 2560": str(apc.umber),
+    "CCAP 1055/1": str(apc.seaweed),
+    "CCAP 1055/18": str(apc.umber),
 }
 STRAIN_MARKERS = {
     "UTEX 646": "o",
@@ -59,6 +66,21 @@ def _ensure_plate_photos() -> dict[str, np.ndarray]:
     return dict(np.load(PLATES_NPZ))
 
 
+def _strain_handle(strain: str) -> Line2D:
+    return Line2D(
+        [0],
+        [0],
+        marker=STRAIN_MARKERS[strain],
+        color=STRAIN_OUTLINES[strain] if strain == "CCAP 1055/18" else STRAIN_COLORS[strain],
+        markerfacecolor=STRAIN_COLORS[strain],
+        markeredgecolor=STRAIN_OUTLINES[strain],
+        markeredgewidth=0.9,
+        lw=2.0,
+        markersize=7.5,
+        label=strain,
+    )
+
+
 def plot(spot_csv: Path = SPOT_CSV) -> None:
     if not spot_csv.exists():
         raise FileNotFoundError(
@@ -69,74 +91,89 @@ def plot(spot_csv: Path = SPOT_CSV) -> None:
     photos = _ensure_plate_photos()
     df = pd.read_csv(spot_csv)
 
-    fig_w = 11.2
-    fig_h = 7.05
-    fig = plt.figure(figsize=(fig_w, fig_h))
+    fig_w_px = pf.ARTBOARD_PX["full_wide"]
+    fig_h_px = 760
+    fig = plt.figure(figsize=(fig_w_px * pf.PX, fig_h_px * pf.PX))
 
-    left_margin = 0.145
-    right_margin = 0.982
+    left_margin = 0.215
+    right_margin = 0.985
     total_w = right_margin - left_margin
-    col_gap = 0.040
+    col_gap = 0.032
     col_w = (total_w - 2 * col_gap) / 3.0
 
     # --- Row A: 3 plate photographs (1000 x 850) ---
-    photo_h = (col_w * fig_w * (850.0 / 1000.0)) / fig_h
-    y_photo = 0.90 - photo_h
+    photo_h = (col_w * fig_w_px * (850.0 / 1000.0)) / fig_h_px
+    y_photo = 0.875 - photo_h
 
     plate_configs = [
         ("f2", "F/2\n(1.5% agar)"),
         ("fpy", "F/2 + 0.5% proteose peptone\n+ 0.1% yeast extract (1.5% agar)"),
         ("mb", "Marine Broth\n(1.5% agar)"),
     ]
-    for c_idx, (key, title) in enumerate(plate_configs):
+    for c_idx, (key, facet_label) in enumerate(plate_configs):
         x0 = left_margin + c_idx * (col_w + col_gap)
         ax = fig.add_axes([x0, y_photo, col_w, photo_h])
-        ax.imshow(photos[key], aspect="auto")
+        ax.imshow(photos[key], aspect="equal")
         ax.set_xticks([])
         ax.set_yticks([])
         for spine in ax.spines.values():
             spine.set_visible(True)
-            spine.set_edgecolor("0.30")
-            spine.set_linewidth(1.1)
-        ax.set_title(title, fontsize=11, fontweight="bold", pad=6)
+            spine.set_edgecolor(str(apc.charcoal))
+            spine.set_linewidth(0.9)
+
+        # Small-multiple column facet label (not a chart title)
+        ax.text(
+            0.5,
+            1.04,
+            facet_label,
+            transform=ax.transAxes,
+            ha="center",
+            va="bottom",
+            fontsize=15,
+            fontweight="medium",
+            color=str(apc.black),
+        )
+
         if c_idx == 0:
-            ax.text(
-                -0.38,
-                1.06,
-                "A",
-                transform=ax.transAxes,
-                fontsize=14,
-                fontweight="bold",
-                va="bottom",
-                ha="left",
-            )
-            # Strain labels aligned with the 4 rows of spots on the plate photo
+            pf.panel_letter(ax, "A", dx=-195, dy=12)
+            # Black strain labels + colored marker swatches aligned with the 4 spot rows
             row_fracs = [0.82, 0.60, 0.37, 0.15]
             for st, yf in zip(STRAINS, row_fracs, strict=True):
+                ax.plot(
+                    [-0.065],
+                    [yf],
+                    transform=ax.transAxes,
+                    marker=STRAIN_MARKERS[st],
+                    markersize=7.5,
+                    markerfacecolor=STRAIN_COLORS[st],
+                    markeredgecolor=STRAIN_OUTLINES[st],
+                    markeredgewidth=0.9,
+                    ls="none",
+                    clip_on=False,
+                )
                 ax.text(
-                    -0.05,
+                    -0.125,
                     yf,
                     st,
                     transform=ax.transAxes,
                     ha="right",
                     va="center",
-                    fontsize=10.5,
-                    fontweight="bold",
-                    color=STRAIN_COLORS[st],
+                    fontsize=15,
+                    fontweight="regular",
+                    color=str(apc.black),
                 )
 
     # --- Row B: mean colony Cy5 across the dilution series ---
-    y_mid = 0.115
-    h_mid = 0.355
+    y_mid = 0.195
+    h_mid = 0.335
     media_list = ["F/2", "F/2 + peptone + yeast extract", "Marine Broth"]
     mid_axes = []
     for c_idx, med in enumerate(media_list):
         x0 = left_margin + c_idx * (col_w + col_gap)
         ax = fig.add_axes([x0, y_mid, col_w, h_mid], sharey=mid_axes[0] if mid_axes else None)
-        if c_idx > 0:
-            plt.setp(ax.get_yticklabels(), visible=False)
         mid_axes.append(ax)
 
+        pf.ref_line(ax, 0.0, axis="y")
         sub = df[df.medium == med]
         xs = np.arange(len(DILUTIONS))
         for st in STRAINS:
@@ -149,71 +186,94 @@ def plot(spot_csv: Path = SPOT_CSV) -> None:
             )
             means = piv.mean(axis=0).to_numpy()
             sems = piv.sem(axis=0).to_numpy()
+            col = STRAIN_COLORS[st]
+            edge = STRAIN_OUTLINES[st]
+            plate_line_col = str(apc.mustard) if st == "CCAP 1055/18" else col
+
+            # Individual plate measurements behind the strain mean ± SEM trace
+            for _plate_id, plate_row in piv.iterrows():
+                plate_vals = plate_row.to_numpy()
+                ax.plot(
+                    xs,
+                    plate_vals,
+                    color=plate_line_col,
+                    lw=0.95,
+                    alpha=0.32,
+                    zorder=1,
+                )
+                ax.plot(
+                    xs,
+                    plate_vals,
+                    marker=STRAIN_MARKERS[st],
+                    ls="none",
+                    markersize=3.8,
+                    markerfacecolor=col,
+                    markeredgecolor=edge,
+                    markeredgewidth=0.5,
+                    alpha=0.50,
+                    zorder=1.5,
+                )
+
+            # Darker partner outline under light yellow line so >3:1 contrast holds
+            if st == "CCAP 1055/18":
+                ax.plot(xs, means, color=edge, lw=3.1, zorder=2)
             ax.errorbar(
                 xs,
                 means,
                 yerr=sems,
                 fmt="-" + STRAIN_MARKERS[st],
-                color=STRAIN_COLORS[st],
-                markersize=5.5,
-                lw=1.6,
+                color=col,
+                ecolor=edge,
+                markerfacecolor=col,
+                markeredgecolor=edge,
+                markeredgewidth=0.9,
+                markersize=6.5,
+                lw=2.0,
+                elinewidth=1.4,
                 capsize=2.5,
+                zorder=3,
                 label=st,
             )
+
         ax.set_xticks(xs)
-        ax.set_xticklabels(DILUTIONS, rotation=35, ha="right", fontsize=9.5)
+        ax.set_xticklabels(DILUTIONS, rotation=40, ha="right")
         ax.set_xlim(-0.35, 5.35)
-        ax.set_ylim(-1.0, 26.0)
+        ax.set_ylim(-1.2, 26.0)
         ax.set_yticks([0, 5, 10, 15, 20, 25])
-        ax.set_title(
-            "F/2" if c_idx == 0 else ("+ peptone/YE" if c_idx == 1 else "Marine Broth"),
-            fontsize=11,
-            fontweight="bold",
-            pad=5,
-        )
         if c_idx == 0:
-            ax.set_ylabel(
-                "Mean colony Cy5 intensity\n(\u00d710\u00b3 AU)",
-                fontsize=10.5,
-                labelpad=8,
-            )
-            ax.text(
-                -0.38,
-                1.05,
-                "B",
-                transform=ax.transAxes,
-                fontsize=14,
-                fontweight="bold",
-                va="bottom",
-                ha="left",
-            )
+            ax.set_ylabel("Mean colony Cy5 intensity\n(×10³ AU)", labelpad=8)
+            pf.panel_letter(ax, "B", dx=-195, dy=10)
+
         apc.mpl.style_plot(ax, monospaced_axes="y", categorical_axes="x")
         if c_idx > 0:
             plt.setp(ax.get_yticklabels(), visible=False)
 
-    # Strain legend under the curves
-    fig.legend(
-        handles=[
-            Line2D(
-                [0],
-                [0],
-                marker=STRAIN_MARKERS[st],
-                color=STRAIN_COLORS[st],
-                lw=1.6,
-                markersize=6,
-                label=st,
-            )
-            for st in STRAINS
-        ],
-        frameon=False,
-        loc="lower center",
-        bbox_to_anchor=(0.54, 0.004),
-        ncol=4,
-        fontsize=10,
+    # Shared x-axis title centered beneath Row B
+    fig.text(
+        left_margin + total_w / 2.0,
+        0.088,
+        "Spot dilution",
+        ha="center",
+        va="center",
+        fontsize=15,
+        fontweight="medium",
+        color=str(apc.black),
     )
 
-    save_untemplated(OUT_PNG)
-    print(f"wrote {OUT_PNG} and {OUT_PNG.with_suffix('.svg')}")
+    # Frameless horizontal strain key at bottom
+    leg = fig.legend(
+        handles=[_strain_handle(st) for st in STRAINS],
+        frameon=False,
+        loc="lower center",
+        bbox_to_anchor=(left_margin + total_w / 2.0, 0.015),
+        ncol=4,
+        columnspacing=1.6,
+        handletextpad=0.5,
+    )
+    apc.mpl.capitalize_legend_text(leg)
+
+    save_figure(fig, OUT_PNG, png_background="white")
+    print(f"wrote {OUT_PNG}, {OUT_PNG.with_suffix('.svg')}, and {OUT_PNG.with_suffix('.pdf')}")
 
 
 def main() -> None:

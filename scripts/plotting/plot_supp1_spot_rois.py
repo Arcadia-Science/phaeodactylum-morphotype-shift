@@ -13,14 +13,16 @@ import argparse
 import os
 from pathlib import Path
 
+import arcadia_pycolor as apc
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import tifffile
 from matplotlib.patches import Circle
 
+from phaeo_pleo import pubfig as pf
 from phaeo_pleo.config import DATA, FIGURES, RAW, RESULTS, resolve_raw_path
-from phaeo_pleo.plotting import save_untemplated, setup_style
+from phaeo_pleo.plotting import save_figure, setup_style
 
 SPOT_CSV = DATA / "spot_assay_cy5_quantification.csv"
 RESULTS_SPOT_CSV = RESULTS / "spot_assay_cy5_quantification.csv"
@@ -82,18 +84,19 @@ def plot(tiff_dir: Path, spot_csv: Path = SPOT_CSV) -> None:
     setup_style()
     df = pd.read_csv(spot_csv)
 
-    fig_w = 11.2
-    fig_h = 10.8
-    fig = plt.figure(figsize=(fig_w, fig_h))
+    fig_w_px = pf.ARTBOARD_PX["full_wide"]
+    fig_h_px = 980
+    fig = plt.figure(figsize=(fig_w_px * pf.PX, fig_h_px * pf.PX))
 
-    left_x = 0.03
-    right_x = 0.97
+    left_x = 0.08
+    right_x = 0.98
     total_w = right_x - left_x
-    col_gap = 0.035
+    col_gap = 0.032
     col_w = (total_w - 2 * col_gap) / 3.0
 
-    row_h = 0.275
-    row_ys = [0.665, 0.350, 0.035]
+    row_h = 0.250
+    row_ys = [0.680, 0.365, 0.050]
+    row_letters = ("A", "B", "C")
 
     for r, (short_label, medium, plates) in enumerate(LAYOUT):
         n_cols = len(plates)
@@ -107,8 +110,9 @@ def plot(tiff_dir: Path, spot_csv: Path = SPOT_CSV) -> None:
             if not tif_path.exists():
                 raise FileNotFoundError(
                     f"Missing Cy5 plate scan {tiff_name} in {tiff_dir}. "
-                    "Download the BioImage Archive spot_assay_plates_azure600 files into data/raw/ "
-                    "or pass the folder path to scripts/plotting/plot_supp1_spot_rois.py."
+                    "Download the BioImage Archive spot_assay_plates_azure600 files into "
+                    "data/raw/ or pass the folder path to "
+                    "scripts/plotting/plot_supp1_spot_rois.py."
                 )
             image = _load_cy5(tif_path)
             ax.imshow(
@@ -125,24 +129,38 @@ def plot(tiff_dir: Path, spot_csv: Path = SPOT_CSV) -> None:
                         (x, y),
                         ROI_RADIUS_PX,
                         fill=False,
-                        edgecolor="#f7b846",
-                        linewidth=0.65,
+                        edgecolor=str(apc.canary),
+                        linewidth=0.75,
                     )
                 )
-            ax.set_title(f"{short_label}, plate {plate}", fontsize=9.5, pad=5)
+            ax.text(
+                0.5,
+                1.03,
+                f"{short_label}, plate {plate}",
+                transform=ax.transAxes,
+                ha="center",
+                va="bottom",
+                fontsize=15,
+                fontweight="medium",
+                color=str(apc.black),
+            )
+            if c == 0:
+                pf.panel_letter(ax, row_letters[r], dx=-52, dy=4)
             ax.set_xticks([])
             ax.set_yticks([])
             for spine in ax.spines.values():
                 spine.set_visible(False)
 
-    fig.suptitle(
-        "Colony Cy5 scans with quantification ROIs "
-        f"(48-pixel radius; fixed display {int(VMIN_AU):,}\u2013{int(VMAX_AU):,} AU)",
-        fontsize=11,
-        y=0.982,
+    fig.text(
+        0.5,
+        0.012,
+        f"48-pixel radius ROIs; shared display range {int(VMIN_AU):,}–{int(VMAX_AU):,} AU",
+        ha="center",
+        va="bottom",
+        **pf.ANNOTATION,
     )
-    save_untemplated(OUT_PNG)
-    print(f"wrote {OUT_PNG} and {OUT_PNG.with_suffix('.svg')}")
+    save_figure(fig, OUT_PNG, png_background="white")
+    print(f"wrote {OUT_PNG}, {OUT_PNG.with_suffix('.svg')}, and {OUT_PNG.with_suffix('.pdf')}")
 
 
 def main() -> None:

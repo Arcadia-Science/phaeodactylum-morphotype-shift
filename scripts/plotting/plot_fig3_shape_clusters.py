@@ -17,6 +17,7 @@ masks; otherwise the script uses the frozen ``data/shape/cluster_crops.npy`` (or
 ``results/cluster_crops.npy`` when ``--from-results`` is passed).
 """
 
+from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
@@ -26,26 +27,36 @@ import matplotlib.colors as mcolors
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.lines import Line2D
 from matplotlib.offsetbox import AnnotationBbox, DrawingArea
 from matplotlib.patches import Polygon
 from scipy.stats import gaussian_kde
 
+from phaeo_pleo import pubfig as pf
 from phaeo_pleo.config import DATA, FIGURES, MEDIA, PIXEL_SIZE_UM, RESULTS
 from phaeo_pleo.labels import SHAPES, load_post_qc
-from phaeo_pleo.plotting import save_untemplated, setup_style
+from phaeo_pleo.plotting import save_figure, setup_style
 
 HAND_SHAPES = SHAPES
 SHAPE_COLORS = {
-    "oval-like": apc.seaweed,
-    "fusiform-like": apc.aegean,
-    "triradiate": apc.amber,
+    "oval-like": str(apc.seaweed),
+    "fusiform-like": str(apc.aegean),
+    "triradiate": str(apc.amber),
 }
+SHAPE_EDGES = {
+    "oval-like": str(apc.seaweed),
+    "fusiform-like": str(apc.aegean),
+    "triradiate": str(apc.umber),
+}
+SHAPE_DISPLAY = {
+    "oval-like": "Oval-like",
+    "fusiform-like": "Fusiform-like",
+    "triradiate": "Triradiate",
+}
+
 TILE = 160
 PER_ROW = 8
-SILHOUETTE_SIZE_PT = 26.0
+SILHOUETTE_SIZE_PT = 22.0
 SILHOUETTE_GAP_PT = 1.5
-SILHOUETTE_FRAME_PT = (790.0, 360.0)
 ASPECT_LIMITS = (0.9, 6.5)
 SOLIDITY_LIMITS = (0.45, 1.0)
 
@@ -97,13 +108,18 @@ def thin_without_overlap(positions, boxes, gap) -> list[int]:
     return kept
 
 
-def draw_mask_markers(ax, cells: pd.DataFrame, outlines) -> int:
+def draw_mask_markers(
+    ax,
+    cells: pd.DataFrame,
+    outlines,
+    frame_pt: tuple[float, float],
+) -> int:
     """Use each cell's Cellpose outline as its scatter marker, as editable SVG paths."""
     order = cells.sample(frac=1.0, random_state=11)
     keys = [f"{r.file}|{int(r.cell_id)}" for r in order.itertuples()]
     present = [k in outlines for k in keys]
     order, keys = order[present], [k for k in keys if k in outlines]
-    frame = np.array(SILHOUETTE_FRAME_PT)
+    frame = np.array(frame_pt)
     low = np.array([ASPECT_LIMITS[0], SOLIDITY_LIMITS[0]])
     high = np.array([ASPECT_LIMITS[1], SOLIDITY_LIMITS[1]])
     xy = np.column_stack([order.aspect_ratio, order.solidity])
@@ -114,13 +130,15 @@ def draw_mask_markers(ax, cells: pd.DataFrame, outlines) -> int:
     kept = thin_without_overlap(positions, boxes, SILHOUETTE_GAP_PT)
     for i in kept:
         cell = order.iloc[i]
+        shape_name = cell["shape"]
         area = DrawingArea(size, size, 0, 0)
         area.add_artist(
             Polygon(
                 shapes[i] * size + size / 2,
                 closed=True,
-                facecolor=str(SHAPE_COLORS[cell["shape"]]),
-                edgecolor="none",
+                facecolor=SHAPE_COLORS[shape_name],
+                edgecolor=SHAPE_EDGES[shape_name] if shape_name == "triradiate" else "none",
+                linewidth=0.5 if shape_name == "triradiate" else 0.0,
             )
         )
         ax.add_artist(
@@ -179,8 +197,6 @@ def main() -> None:
     cache_dir = RESULTS if args.from_results else DATA / "shape"
     cells = load_post_qc(source_dir)
     sheet_path = cache_dir / "cluster_crops.npy"
-    # Only rebuild the GALLERY tile sheet when PHAEO_MASKS points to the internal first-draft
-    # .npy masks (and not in --from-results mode); otherwise load cluster_crops.npy directly.
     mask_env = os.environ.get("PHAEO_MASKS")
     if not args.from_results and mask_env and Path(mask_env).is_dir():
         sheet = example_sheet(Path(mask_env))
@@ -189,43 +205,40 @@ def main() -> None:
     else:
         sheet = np.load(sheet_path)
     outlines = np.load(cache_dir / "cell_outlines.npz")
-    hand = (
-        pd.read_csv(DATA / "hand_counts.csv")
-        .groupby("medium")[["oval", "fusiform", "triradiate"]]
-        .sum()
-    )
+    hand_raw = pd.read_csv(DATA / "hand_counts.csv")
+    hand = hand_raw.groupby("medium")[["oval", "fusiform", "triradiate"]].sum()
     hand.columns = list(HAND_SHAPES)
-    tick_labels = ["F/2", "F/2 + peptone\n+ yeast extract"]
+    hand_by_field = hand_raw.set_index(["medium", "file"])[["oval", "fusiform", "triradiate"]]
+    hand_by_field.columns = list(HAND_SHAPES)
 
-    width, _ = apc.mpl.get_figure_dimensions("full_wide")
-    fig_w = width * 1.15
-    fig_h = 10.8
-    fig = plt.figure(figsize=(fig_w, fig_h))
+    fig_w_px = pf.ARTBOARD_PX["full_wide"]
+    fig_h_px = 1060
+    fig = plt.figure(figsize=(fig_w_px * pf.PX, fig_h_px * pf.PX))
 
-    # Explicit non-overlapping coordinates in figure fraction
-    left_x = 0.105
-    right_x = 0.975
+    right_x = 0.980
 
-    # (A) Top gallery row
-    gallery = fig.add_axes([left_x, 0.780, right_x - left_x, 0.190])
+    # (A) Top gallery row (leave top margin for 38 pt panel letter A)
+    gallery_x = 0.195
+    gallery = fig.add_axes([gallery_x, 0.795, right_x - gallery_x, 0.155])
 
     # (B) Main scatter + top & right marginal density strips
-    scat_w = 0.745
-    scat_h = 0.290
-    scat_y = 0.380
-    kde_top_h = 0.062
-    kde_right_w = (right_x - left_x) - scat_w - 0.015
+    scat_x = 0.125
+    scat_w = 0.740
+    scat_h = 0.260
+    scat_y = 0.420
+    kde_top_h = 0.064
+    kde_right_w = (right_x - scat_x) - scat_w - 0.015
 
-    scatter = fig.add_axes([left_x, scat_y, scat_w, scat_h])
-    kde_top = fig.add_axes([left_x, scat_y + scat_h + 0.012, scat_w, kde_top_h])
-    kde_right = fig.add_axes([left_x + scat_w + 0.015, scat_y, kde_right_w, scat_h])
+    scatter = fig.add_axes([scat_x, scat_y, scat_w, scat_h])
+    kde_top = fig.add_axes([scat_x, scat_y + scat_h + 0.012, scat_w, kde_top_h])
+    kde_right = fig.add_axes([scat_x + scat_w + 0.015, scat_y, kde_right_w, scat_h])
 
-    # (C, D) Bottom bar charts with generous horizontal & vertical breathing room
+    # (C, D) Bottom bar charts (generous gap below panel B x-axis label)
     bar_y = 0.075
-    bar_h = 0.205
-    bar_w = 0.340
+    bar_h = 0.175
+    bar_w = 0.345
     clustered = fig.add_axes([0.125, bar_y, bar_w, bar_h])
-    counted = fig.add_axes([0.595, bar_y, bar_w, bar_h])
+    counted = fig.add_axes([0.625, bar_y, bar_w, bar_h])
 
     # --- Draw (A) gallery ---
     pad, bands = 6, []
@@ -233,7 +246,7 @@ def main() -> None:
         filled = np.nonzero(band_rows.any(axis=1))[0]
         band = band_rows[max(0, filled[0] - pad) : filled[-1] + pad]
         tinted = np.ones(band.shape + (3,))
-        tinted[band > 0] = mcolors.to_rgb(str(SHAPE_COLORS[name]))
+        tinted[band > 0] = mcolors.to_rgb(SHAPE_COLORS[name])
         bands.append(tinted)
     rgb = np.concatenate(bands, axis=0)
     columns = np.nonzero((rgb < 1).any(axis=(0, 2)))[0]
@@ -241,24 +254,41 @@ def main() -> None:
     gallery.imshow(rgb, interpolation="nearest", aspect="equal")
     gallery.set_axis_off()
     height, span = rgb.shape[:2]
-    margin = height * 0.17
+    margin = height * 0.24
     gallery.set_ylim(height + margin, -0.5)
     bar = 10 / PIXEL_SIZE_UM
-    gallery.plot([span - bar, span], [height + margin * 0.4] * 2, color=str(apc.charcoal), lw=3)
+    gallery.plot([span - bar, span], [height + margin * 0.38] * 2, color=str(apc.charcoal), lw=3)
     gallery.text(
-        span - bar / 2, height + margin * 0.54, "10 \u03bcm", ha="center", va="top", fontsize=10
+        span - bar / 2,
+        height + margin * 0.56,
+        "10 μm",
+        ha="center",
+        va="top",
+        **pf.NUMBER_NOTE,
     )
     edges = np.cumsum([0] + [b.shape[0] for b in bands])
     for i, name in enumerate(SHAPES):
+        ymid = (edges[i] + edges[i + 1]) / 2
+        gallery.plot(
+            [-span * 0.022],
+            [ymid],
+            marker="o",
+            ms=8.5,
+            color=SHAPE_COLORS[name],
+            markeredgecolor=SHAPE_EDGES[name],
+            markeredgewidth=0.9 if name == "triradiate" else 0.0,
+            ls="none",
+            clip_on=False,
+        )
         gallery.text(
-            -span * 0.012,
-            (edges[i] + edges[i + 1]) / 2,
-            name,
+            -span * 0.042,
+            ymid,
+            SHAPE_DISPLAY[name],
             va="center",
             ha="right",
-            fontsize=11,
-            fontweight="bold",
-            color=str(SHAPE_COLORS[name]),
+            fontsize=15,
+            fontweight="regular",
+            color=str(apc.black),
         )
 
     # --- Draw (B) scatter + marginal densities ---
@@ -269,20 +299,19 @@ def main() -> None:
             block.aspect_ratio,
             block.solidity,
             s=14,
-            alpha=0.3,
-            linewidths=0,
-            color=str(SHAPE_COLORS[name]),
+            alpha=0.35,
+            linewidths=0.35 if name == "triradiate" else 0.0,
+            edgecolors=SHAPE_EDGES[name] if name == "triradiate" else "none",
+            color=SHAPE_COLORS[name],
         )
         handles.append(
-            Line2D(
-                [],
-                [],
-                marker="o",
-                ls="none",
-                ms=7,
-                mew=0,
-                color=str(SHAPE_COLORS[name]),
-                label=name,
+            pf.swatch(
+                SHAPE_COLORS[name],
+                SHAPE_DISPLAY[name],
+                kind="dot",
+                ms=8,
+                markeredgecolor=SHAPE_EDGES[name],
+                markeredgewidth=0.9 if name == "triradiate" else 0.0,
             )
         )
     scatter.set_xlabel("Aspect ratio (major / minor)", labelpad=6)
@@ -290,14 +319,20 @@ def main() -> None:
     scatter.set_xlim(*ASPECT_LIMITS)
     scatter.set_ylim(*SOLIDITY_LIMITS)
     apc.mpl.style_plot(scatter, monospaced_axes="both")
-    apc.mpl.style_legend(scatter.legend(handles=handles, loc="lower right"))
+    pf.key(
+        scatter,
+        handles=handles,
+        title="Morphotype",
+        loc="lower right",
+        bbox_to_anchor=(0.985, 0.03),
+    )
 
     # Marginal KDEs by medium
     xs = np.linspace(*ASPECT_LIMITS, 300)
     ys = np.linspace(*SOLIDITY_LIMITS, 300)
     med_styles = [
-        (MEDIA[0], str(apc.charcoal), "-", 0.16, "F/2"),
-        (MEDIA[1], "#c85a32", "--", 0.16, "F/2 + peptone + YE"),
+        (MEDIA[0], str(apc.crow), "-", 0.14, "F/2"),
+        (MEDIA[1], str(apc.terracotta), "--", 0.14, "F/2 + peptone + YE"),
     ]
     med_handles = []
     for med, col, ls, alpha, short_lbl in med_styles:
@@ -305,11 +340,11 @@ def main() -> None:
         lbl = f"{short_lbl} (n = {len(sub)})"
         kx = gaussian_kde(sub.aspect_ratio)(xs)
         ky = gaussian_kde(sub.solidity)(ys)
-        kde_top.plot(xs, kx, color=col, ls=ls, lw=1.8, label=lbl)
+        kde_top.plot(xs, kx, color=col, ls=ls, lw=1.8)
         kde_top.fill_between(xs, 0, kx, color=col, alpha=alpha)
         kde_right.plot(ky, ys, color=col, ls=ls, lw=1.8)
         kde_right.fill_betweenx(ys, 0, ky, color=col, alpha=alpha)
-        med_handles.append(Line2D([], [], color=col, ls=ls, lw=1.8, label=lbl))
+        med_handles.append(pf.swatch(col, lbl, kind="line", ls=ls, lw=1.8))
 
     kde_top.set_xlim(*ASPECT_LIMITS)
     kde_top.set_ylim(bottom=0)
@@ -317,15 +352,16 @@ def main() -> None:
     kde_top.set_yticks([])
     for s in ("top", "right", "left"):
         kde_top.spines[s].set_visible(False)
-    kde_top.spines["bottom"].set_color("0.75")
-    kde_top.set_ylabel("Density", fontsize=9.5, labelpad=6)
-    kde_top.legend(
+    kde_top.spines["bottom"].set_color(str(apc.chateau))
+    kde_top.set_ylabel("Density", labelpad=6, fontsize=14, color=str(apc.charcoal))
+    pf.key(
+        kde_top,
         handles=med_handles,
         loc="upper right",
-        frameon=False,
-        fontsize=9.5,
+        bbox_to_anchor=(1.0, 1.42),
         ncol=2,
-        bbox_to_anchor=(1.0, 1.12),
+        columnspacing=1.2,
+        handletextpad=0.5,
     )
 
     kde_right.set_ylim(*SOLIDITY_LIMITS)
@@ -334,91 +370,95 @@ def main() -> None:
     kde_right.set_yticks([])
     for s in ("top", "right", "bottom"):
         kde_right.spines[s].set_visible(False)
-    kde_right.spines["left"].set_color("0.75")
-    kde_right.set_xlabel("Density", fontsize=9.5, labelpad=6)
+    kde_right.spines["left"].set_color(str(apc.chateau))
+    kde_right.set_xlabel("Density", labelpad=6, fontsize=14, color=str(apc.charcoal))
 
     # --- Draw (C, D) bar charts ---
     counts = pd.crosstab(cells.medium, cells["shape"]).reindex(
         index=MEDIA, columns=list(SHAPES), fill_value=0
     )
-    panels = (
-        (clustered, counts, list(SHAPES), "Segmented"),
-        (counted, hand, list(HAND_SHAPES), "Hand count"),
+    seg_by_field = pd.crosstab([cells.medium, cells.file], cells["shape"]).reindex(
+        columns=list(SHAPES), fill_value=0
     )
-    for ax, table, names, title in panels:
+    panels = (
+        (clustered, counts, seg_by_field, list(SHAPES), "Segmented"),
+        (counted, hand, hand_by_field, list(HAND_SHAPES), "Hand count"),
+    )
+    for ax, table, field_table, names, facet_label in panels:
         totals = table.sum(axis=1)
-        width_bar = 0.24
+        field_pct = field_table.div(field_table.sum(axis=1), axis=0) * 100.0
+        width_bar = 0.25
         offsets = (np.arange(len(names)) - (len(names) - 1) / 2) * width_bar
         for offset, name in zip(offsets, names, strict=True):
             values = [100 * table.loc[m, name] / totals[m] for m in MEDIA]
             x = np.arange(len(MEDIA)) + offset
-            ax.bar(x, values, width=width_bar, color=str(SHAPE_COLORS[name]))
+            ax.bar(
+                x,
+                values,
+                width=width_bar,
+                color=SHAPE_COLORS[name],
+                edgecolor=SHAPE_EDGES[name] if name == "triradiate" else "none",
+                linewidth=0.7 if name == "triradiate" else 0.0,
+                alpha=0.82,
+                zorder=2,
+            )
             for xi, value, medium in zip(x, values, MEDIA, strict=True):
+                pts = field_pct.xs(medium, level="medium")[name].sort_index().to_numpy()
+                x_pts = xi + np.linspace(-0.065, 0.065, len(pts))
+                ax.scatter(
+                    x_pts,
+                    pts,
+                    s=19,
+                    facecolor="white",
+                    edgecolor=str(apc.charcoal),
+                    linewidths=0.85,
+                    zorder=4,
+                )
+                top_y = max(value, float(np.max(pts)))
                 ax.text(
                     xi,
-                    value + 2,
+                    top_y + 3.2,
                     f"{int(table.loc[medium, name])}",
                     ha="center",
                     va="bottom",
-                    fontsize=9.5,
+                    **pf.NUMBER_NOTE,
                 )
+        tick_labels = [
+            f"F/2\nn = {int(totals[MEDIA[0]])}",
+            f"F/2 + peptone\n+ yeast extract\nn = {int(totals[MEDIA[1]])}",
+        ]
         ax.set_xticks(range(len(MEDIA)))
-        ax.set_xticklabels(tick_labels, fontsize=9.5)
+        ax.set_xticklabels(tick_labels)
         ax.set_ylabel("Cells (%)")
         ax.set_ylim(0, 118)
-        ax.set_title(
-            f"{title}, {int(totals[MEDIA[0]])} and {int(totals[MEDIA[1]])} cells",
-            fontsize=10.5,
-            pad=10,
+        ax.text(
+            0.5,
+            1.04,
+            facet_label,
+            transform=ax.transAxes,
+            ha="center",
+            va="bottom",
+            fontsize=15,
+            fontweight="medium",
+            color=str(apc.black),
         )
         apc.mpl.style_plot(ax, monospaced_axes="y", categorical_axes="x")
 
-    # Panel letters anchored in each axis's own coordinate system so nothing collides
-    gallery.text(
-        -0.075,
-        1.02,
-        "A",
-        transform=gallery.transAxes,
-        fontsize=14,
-        fontweight="bold",
-        va="bottom",
-        ha="left",
-    )
-    kde_top.text(
-        -0.095,
-        1.05,
-        "B",
-        transform=kde_top.transAxes,
-        fontsize=14,
-        fontweight="bold",
-        va="bottom",
-        ha="left",
-    )
-    clustered.text(
-        -0.22,
-        1.08,
-        "C",
-        transform=clustered.transAxes,
-        fontsize=14,
-        fontweight="bold",
-        va="bottom",
-        ha="left",
-    )
-    counted.text(
-        -0.22,
-        1.08,
-        "D",
-        transform=counted.transAxes,
-        fontsize=14,
-        fontweight="bold",
-        va="bottom",
-        ha="left",
-    )
+    # Panel letters (38 pt chateau)
+    pf.panel_letter(gallery, "A", dx=-175, dy=6)
+    pf.panel_letter(kde_top, "B", dx=-105, dy=8)
+    pf.panel_letter(clustered, "C", dx=-90, dy=12)
+    pf.panel_letter(counted, "D", dx=-90, dy=12)
 
-    drawn = draw_mask_markers(scatter, cells, outlines)
+    drawn = draw_mask_markers(
+        scatter,
+        cells,
+        outlines,
+        frame_pt=(scat_w * fig_w_px, scat_h * fig_h_px),
+    )
     print(f"panel B: {len(cells)} cells, {drawn} drawn as their own mask outline")
-    save_untemplated(OUT_PNG)
-    print(f"wrote {OUT_PNG} and {OUT_PNG.with_suffix('.svg')}")
+    save_figure(fig, OUT_PNG, png_background="white")
+    print(f"wrote {OUT_PNG}, {OUT_PNG.with_suffix('.svg')}, and {OUT_PNG.with_suffix('.pdf')}")
 
 
 if __name__ == "__main__":
