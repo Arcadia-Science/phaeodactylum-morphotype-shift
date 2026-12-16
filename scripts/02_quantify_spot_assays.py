@@ -7,10 +7,10 @@ via --out). Figure 1B is drawn from the frozen table in data/ by default, or
 from results/ when passed --from-results.
 
 Each spot is a disk of radius 48 pixels. cy5_mean_bgsub_au is the mean inside
-that disk minus the median intensity of the unspotted agar on the same plate.
-colony_mask_cy5_mean_au is the same background subtraction applied only to
-pixels above 3,500 counts, and colony_area_frac is the fraction of the disk
-those pixels occupy.
+that disk minus the median intensity of the unspotted agar on the same plate
+(clipped at 0.0 AU). colony_mask_cy5_mean_au is the same background subtraction
+applied only to pixels above 3,500 counts, and colony_area_frac is the fraction
+of the disk those pixels occupy.
 
 On F/2 and the supplemented plates the six spots in a row are not in a straight
 line, because the dilutions were pipetted with a multichannel pipette held at a
@@ -65,13 +65,18 @@ def _disk(radius: int) -> np.ndarray:
 
 def _refine_center(foreground: np.ndarray, cy: float, cx: float) -> tuple[float, float]:
     """Move a peak to the brightness-weighted center of the spot around it."""
+    height, width = foreground.shape
     ry, rx = int(round(cy)), int(round(cx))
-    patch = np.maximum(0.0, foreground[ry - 42 : ry + 43, rx - 42 : rx + 43] - 1000.0)
+    y0 = max(0, ry - 42)
+    y1 = min(height, ry + 43)
+    x0 = max(0, rx - 42)
+    x1 = min(width, rx + 43)
+    patch = np.maximum(0.0, foreground[y0:y1, x0:x1] - 1000.0)
     if patch.sum() <= 0:
         return cy, cx
     yy, xx = np.indices(patch.shape)
-    cy = ry - 42 + float((yy * patch).sum() / patch.sum())
-    cx = rx - 42 + float((xx * patch).sum() / patch.sum())
+    cy = y0 + float((yy * patch).sum() / patch.sum())
+    cx = x0 + float((xx * patch).sum() / patch.sum())
     return cy, cx
 
 
@@ -82,8 +87,14 @@ def locate_spots(image: np.ndarray) -> np.ndarray:
     Later columns follow that row's own tilt, and a spot is accepted only when
     the search window still contains colony pixels.
     """
+    if image.ndim != 2:
+        raise ValueError(f"Expected 2D plate image in locate_spots, got shape {image.shape}")
     height, width = image.shape
     radius = ROI_RADIUS_PX
+    if height < 2 * radius + 5 or width < 2 * radius + 5:
+        raise ValueError(
+            f"Plate image shape {image.shape} is too small for {radius}-px radius ROIs"
+        )
     foreground = np.maximum(0.0, image - 1500.0)
     foreground[:340, :] = 0
     foreground[1055:, :] = 0
@@ -93,13 +104,22 @@ def locate_spots(image: np.ndarray) -> np.ndarray:
 
     x_profile = gaussian_filter1d(foreground[400:980, 150:500].mean(axis=0), sigma=12)
     x_peaks, _ = find_peaks(x_profile, distance=85, prominence=200.0)
+    if len(x_peaks) < 1:
+        raise ValueError(
+            f"Expected at least 1 first-column spot peak, found {len(x_peaks)}. "
+            "Check that the plate image matches the expected 4x6 spot-assay layout."
+        )
     first_x = float(x_peaks[0] + 150)
 
+    y_col0 = max(0, int(first_x) - 45)
+    y_col1 = min(width, int(first_x) + 45)
     y_profile = gaussian_filter1d(
-        foreground[360:1040, int(first_x) - 45 : int(first_x) + 45].mean(axis=1),
+        foreground[360:1040, y_col0:y_col1].mean(axis=1),
         sigma=10,
     )
     y_peaks, _ = find_peaks(y_profile, distance=105, prominence=200.0)
+    if len(y_peaks) < 4:
+        raise ValueError(f"Expected 4 strain row peaks in first column, found {len(y_peaks)}.")
     if len(y_peaks) > 4:
         y_peaks = np.sort(y_peaks[np.argsort(y_profile[y_peaks])[-4:]])
     row_y = y_peaks + 360.0
@@ -156,7 +176,10 @@ def locate_spots(image: np.ndarray) -> np.ndarray:
                 centers[row, col] = search(guess_y, guess_x, 42)
                 found[row, col] = True
             else:
-                centers[row, col] = (guess_y, guess_x)
+                centers[row, col] = (
+                    float(np.clip(guess_y, radius, height - radius - 1)),
+                    float(np.clip(guess_x, radius, width - radius - 1)),
+                )
                 found[row, col] = False
     return centers
 
@@ -182,7 +205,15 @@ def quantify(tiff_dir: Path) -> pd.DataFrame:
                 "Download the BioImage Archive spot_assay_plates_azure600 files into data/raw/ "
                 "or pass the folder path to scripts/02_quantify_spot_assays.py."
             )
-        image = tifffile.imread(tif_path)[:, :, 0].astype(np.float32)
+        raw_img = tifffile.imread(tif_path)
+        if raw_img.ndim == 3:
+            raw_img = raw_img[..., 0]
+        elif raw_img.ndim != 2:
+            raise ValueError(
+                f"Expected a 2D or 3D TIFF image for {filename}, got shape {raw_img.shape}"
+            )
+        image = raw_img.astype(np.float32)
+        height, width = image.shape
         background = float(np.median(image[350:1000, 200:900]))
         background_stored = round(background, 2)
         if medium == "Marine Broth":
@@ -193,11 +224,23 @@ def quantify(tiff_dir: Path) -> pd.DataFrame:
             for col in range(6):
                 cy, cx = centers[row, col]
                 iy, ix = int(round(cy)), int(round(cx))
+                sy, sx = int(round(round(float(cy), 1))), int(round(round(float(cx), 1)))
+                for coord_name, (py, px) in (("raw", (iy, ix)), ("stored", (sy, sx))):
+                    if (
+                        py - radius < 0
+                        or py + radius + 1 > height
+                        or px - radius < 0
+                        or px + radius + 1 > width
+                    ):
+                        raise ValueError(
+                            f"ROI center ({py}, {px}) with radius {radius} for {filename} "
+                            f"row={row} col={col} ({coord_name}) falls outside image shape "
+                            f"{image.shape}"
+                        )
                 pixels = image[iy - radius : iy + radius + 1, ix - radius : ix + radius + 1][disk]
                 mean = float(pixels.mean())
                 # Colony-only stats use the coordinates as they are stored (0.1 px).
                 # Rounding before the pixel index matches the table this script first wrote.
-                sy, sx = int(round(round(float(cy), 1))), int(round(round(float(cx), 1)))
                 stored = image[sy - radius : sy + radius + 1, sx - radius : sx + radius + 1][disk]
                 colony = stored[stored > COLONY_THRESHOLD_AU]
                 if len(colony) >= 10:

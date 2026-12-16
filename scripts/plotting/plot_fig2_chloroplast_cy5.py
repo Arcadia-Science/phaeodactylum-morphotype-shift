@@ -81,6 +81,9 @@ def plot(objects: pd.DataFrame) -> None:
         [f"{label}\nn = {len(values)}" for label, values in zip(TICKS, groups, strict=True)]
     )
     ax.set_xlim(-0.75, 1.75)
+    # Match the final published Figure 2 y-axis floor (0.35); the three lowest
+    # supplemented-medium chloroplasts (0.179, 0.186, 0.209) sit below 0.35 but
+    # remain included in n = 79, the KDE/quartiles, and the Mann-Whitney U test.
     ax.set_ylim(0.35, float(pooled.max()) + span * 0.09)
     ax.set_ylabel("Chloroplast Cy5 intensity\n(relative to the F/2 median)")
     apc.mpl.style_plot(ax, monospaced_axes="y", categorical_axes="x")

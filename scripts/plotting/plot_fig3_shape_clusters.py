@@ -13,8 +13,10 @@ Panel (A) reads ``data/shape/cluster_crops.npy`` by default, a frozen artifact c
 from the hand-picked ``GALLERY`` ``(file, cell_id)`` pairs on the first-draft ``.npy``
 masks (``data/original_masks/``). Those IDs are only re-extracted when the
 ``PHAEO_MASKS`` environment variable points to a directory containing those ``.npy``
-masks; otherwise the script uses the frozen ``data/shape/cluster_crops.npy`` (or
-``results/cluster_crops.npy`` when ``--from-results`` is passed).
+masks (writing ``results/cluster_crops.npy`` unless ``--rebuild-gallery`` is also passed
+to overwrite ``data/shape/cluster_crops.npy``); otherwise the script uses the frozen
+``data/shape/cluster_crops.npy`` (or ``results/cluster_crops.npy`` when ``--from-results``
+is passed).
 """
 
 from __future__ import annotations
@@ -154,10 +156,25 @@ def draw_mask_markers(
     return len(kept)
 
 
+def _validate_label_mask(mask: np.ndarray, path: Path) -> np.ndarray:
+    if mask.ndim != 2:
+        raise ValueError(f"Expected 2D label mask in {path}, got shape {mask.shape}")
+    if not np.issubdtype(mask.dtype, np.integer):
+        raise ValueError(f"Expected integer label mask dtype in {path}, got {mask.dtype}")
+    return mask
+
+
 def example_sheet(mask_dir: Path) -> np.ndarray:
     """Tile the published example masks from first-draft .npy files at camera scale."""
     files = sorted({file for pairs in GALLERY.values() for file, _ in pairs})
-    masks = {file: np.load(mask_dir / f"{file}.npy", allow_pickle=True) for file in files}
+    masks: dict[str, np.ndarray] = {}
+    for file in files:
+        mask_path = mask_dir / f"{file}.npy"
+        if not mask_path.exists():
+            raise FileNotFoundError(
+                f"Missing first-draft mask {mask_path} required to rebuild gallery."
+            )
+        masks[file] = _validate_label_mask(np.load(mask_path, allow_pickle=False), mask_path)
     crops: dict[tuple[str, int], np.ndarray] = {}
     missing: list[tuple[str, int]] = []
     for pairs in GALLERY.values():
@@ -190,6 +207,14 @@ def main() -> None:
         action="store_true",
         help="Read recomputed shape tables and caches from results/ instead of data/shape/",
     )
+    parser.add_argument(
+        "--rebuild-gallery",
+        action="store_true",
+        help=(
+            "When PHAEO_MASKS is set (without --from-results), overwrite the tracked "
+            "data/shape/cluster_crops.npy instead of writing results/cluster_crops.npy"
+        ),
+    )
     args = parser.parse_args()
 
     setup_style()
@@ -200,11 +225,27 @@ def main() -> None:
     mask_env = os.environ.get("PHAEO_MASKS")
     if not args.from_results and mask_env and Path(mask_env).is_dir():
         sheet = example_sheet(Path(mask_env))
-        sheet_path.parent.mkdir(parents=True, exist_ok=True)
-        np.save(sheet_path, sheet)
+        target_sheet_path = (
+            DATA / "shape" / "cluster_crops.npy"
+            if args.rebuild_gallery
+            else RESULTS / "cluster_crops.npy"
+        )
+        target_sheet_path.parent.mkdir(parents=True, exist_ok=True)
+        np.save(target_sheet_path, sheet)
     else:
-        sheet = np.load(sheet_path)
-    outlines = np.load(cache_dir / "cell_outlines.npz")
+        if not sheet_path.exists():
+            raise FileNotFoundError(
+                f"Missing gallery cache {sheet_path}. "
+                "Run scripts/05_cluster_cell_shapes.py or omit --from-results."
+            )
+        sheet = np.load(sheet_path, allow_pickle=False)
+    outlines_path = cache_dir / "cell_outlines.npz"
+    if not outlines_path.exists():
+        raise FileNotFoundError(
+            f"Missing cell outlines cache {outlines_path}. "
+            "Run scripts/05_cluster_cell_shapes.py or omit --from-results."
+        )
+    outlines = np.load(outlines_path, allow_pickle=False)
     hand_raw = pd.read_csv(DATA / "hand_counts.csv")
     hand = hand_raw.groupby("medium")[["oval", "fusiform", "triradiate"]].sum()
     hand.columns = list(HAND_SHAPES)
@@ -244,13 +285,17 @@ def main() -> None:
     pad, bands = 6, []
     for band_rows, name in zip(np.array_split(sheet, len(SHAPES), axis=0), SHAPES, strict=True):
         filled = np.nonzero(band_rows.any(axis=1))[0]
-        band = band_rows[max(0, filled[0] - pad) : filled[-1] + pad]
+        if len(filled) == 0:
+            band = band_rows[: min(len(band_rows), 2 * pad)]
+        else:
+            band = band_rows[max(0, filled[0] - pad) : filled[-1] + pad]
         tinted = np.ones(band.shape + (3,))
         tinted[band > 0] = mcolors.to_rgb(SHAPE_COLORS[name])
         bands.append(tinted)
     rgb = np.concatenate(bands, axis=0)
     columns = np.nonzero((rgb < 1).any(axis=(0, 2)))[0]
-    rgb = rgb[:, max(0, columns[0] - pad) : columns[-1] + pad]
+    if len(columns) > 0:
+        rgb = rgb[:, max(0, columns[0] - pad) : columns[-1] + pad]
     gallery.imshow(rgb, interpolation="nearest", aspect="equal")
     gallery.set_axis_off()
     height, span = rgb.shape[:2]
