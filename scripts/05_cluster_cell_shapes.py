@@ -19,6 +19,7 @@ clustering is scored against it.
 """
 
 import argparse
+import math
 import warnings
 from pathlib import Path
 
@@ -41,7 +42,9 @@ from phaeo_pleo.config import (
 )
 from phaeo_pleo.labels import (
     EXCLUDE,
+    EXCLUDE_GEOMETRY,
     FORCE_TRIRADIATE,
+    FORCE_TRIRADIATE_GEOMETRY,
     SHAPES,
     filter_kept,
     load_kept,
@@ -50,8 +53,22 @@ from phaeo_pleo.labels import (
 from phaeo_pleo.shape import crop_of, measure_mask, outline
 
 
+def _validate_label_mask(mask: np.ndarray, path: Path) -> np.ndarray:
+    if mask.ndim != 2:
+        raise ValueError(f"Expected 2D label mask in {path}, got shape {mask.shape}")
+    if not np.issubdtype(mask.dtype, np.integer):
+        raise ValueError(f"Expected integer label mask dtype in {path}, got {mask.dtype}")
+    return mask
+
+
 def load_mask(name: str) -> np.ndarray:
-    return tifffile.imread(RESULTS / "masks" / f"{name}.tif")
+    mask_path = RESULTS / "masks" / f"{name}.tif"
+    if not mask_path.exists():
+        raise FileNotFoundError(
+            f"Missing segmentation label TIFF {mask_path}. "
+            "Run scripts/04_segment_brightfield_cells.py (or `make segment` / `make masks`) first."
+        )
+    return _validate_label_mask(tifffile.imread(mask_path), mask_path)
 
 
 def load_cells() -> pd.DataFrame:
@@ -77,7 +94,8 @@ def load_cells() -> pd.DataFrame:
 
 
 def _same_partition(left, right) -> bool:
-    return len(set(zip(left, right, strict=True))) == len(set(left))
+    pairs = set(zip(left, right, strict=True))
+    return len(pairs) == len(set(left)) == len(set(right))
 
 
 def cluster(cells: pd.DataFrame, k: int = 3) -> pd.DataFrame:
@@ -118,7 +136,12 @@ def carry_review(cells: pd.DataFrame) -> pd.DataFrame:
     review = pd.read_csv(review_path).set_index(["file", "cell_id"])
     calls = pd.Series(index=cells.index, dtype=object)
     for name, block in cells.groupby("file"):
-        old = np.load(DATA / "original_masks" / f"{name}.npy", allow_pickle=True)
+        old_path = DATA / "original_masks" / f"{name}.npy"
+        if not old_path.exists():
+            raise FileNotFoundError(
+                f"Missing original first-draft mask {old_path} required for review carryover."
+            )
+        old = _validate_label_mask(np.load(old_path, allow_pickle=False), old_path)
         new = load_mask(name)
         for index, row in block.iterrows():
             cell = new == row.cell_id
@@ -181,12 +204,15 @@ def verify_pre_qc_against_reference(
     cells: pd.DataFrame,
     ref_path: Path = DATA / "shape" / "cell_clusters.csv",
     area_tol_px: float = 1.0,
+    centroid_tol_px: float = 3.0,
     skip: bool = False,
 ) -> int:
     """Verify regenerated pre-QC masks match the reference segmentation IDs and counts.
 
     Returns the expected post-QC kept cell count from ``ref_path``.
     """
+    if not ref_path.exists():
+        raise FileNotFoundError(f"Missing reference cluster table {ref_path}")
     ref = normalize_shape_columns(pd.read_csv(ref_path))
     expected_kept = len(filter_kept(ref))
 
@@ -196,10 +222,19 @@ def verify_pre_qc_against_reference(
 
     cell_areas = {(r.file, int(r.cell_id)): float(r.area_px) for r in cells.itertuples()}
     ref_areas = {(r.file, int(r.cell_id)): float(r.area_px) for r in ref.itertuples()}
+    has_centroids = {"centroid_y", "centroid_x"}.issubset(cells.columns)
+    cell_centroids = (
+        {
+            (r.file, int(r.cell_id)): (float(r.centroid_y), float(r.centroid_x))
+            for r in cells.itertuples()
+        }
+        if has_centroids
+        else {}
+    )
 
-    for label_name, keys in (
-        ("EXCLUDE", sorted(EXCLUDE)),
-        ("FORCE_TRIRADIATE", sorted(FORCE_TRIRADIATE)),
+    for label_name, keys, geom_refs in (
+        ("EXCLUDE", sorted(EXCLUDE), EXCLUDE_GEOMETRY),
+        ("FORCE_TRIRADIATE", sorted(FORCE_TRIRADIATE), FORCE_TRIRADIATE_GEOMETRY),
     ):
         missing = [k for k in keys if k not in cell_areas]
         if missing:
@@ -216,15 +251,31 @@ def verify_pre_qc_against_reference(
                 f"{label_name} area_px differs from {ref_path.name} by > {area_tol_px} px: "
                 f"{area_mismatches}"
             )
+        if has_centroids:
+            centroid_mismatches = []
+            for k in keys:
+                if k in cell_centroids and k in geom_refs:
+                    cy, cx = cell_centroids[k]
+                    ref_cy, ref_cx, _ref_area = geom_refs[k]
+                    dist = math.hypot(cy - ref_cy, cx - ref_cx)
+                    if dist > centroid_tol_px:
+                        centroid_mismatches.append((k, round(dist, 2)))
+            if centroid_mismatches:
+                problems.append(
+                    f"{label_name} centroid differs from reference by > {centroid_tol_px} px: "
+                    f"{centroid_mismatches}"
+                )
 
     if problems:
         message = (
             "Regenerated mask label IDs shifted relative to the reference segmentation "
             f"{ref_path} ({'; '.join(problems)}). This usually reflects a Cellpose/PyTorch "
-            "version difference or CPU vs. GPU device difference (the reference segmentation "
-            "used Cellpose-SAM v4.0.6 on CPU). Refusing to silently apply manual "
-            "EXCLUDE/FORCE_TRIRADIATE labels to shifted IDs; pass --skip-qc-check to "
-            "override with a warning if you intentionally re-segmented with custom settings."
+            "version difference or hardware/device difference (the reference segmentation "
+            "used Cellpose-SAM v4.0.6 on Modal cloud GPUs, whereas `make segment` runs locally "
+            "on CPU/MPS/CUDA). Refusing to silently apply manual EXCLUDE/FORCE_TRIRADIATE "
+            "labels to shifted IDs; pass --skip-qc-check (or QC_FLAGS=--skip-qc-check when "
+            "running via Make) to override with a warning if you intentionally re-segmented "
+            "locally or with custom settings."
         )
         if skip:
             warnings.warn(message, RuntimeWarning, stacklevel=2)
@@ -240,7 +291,8 @@ def verify_post_qc_count(kept: pd.DataFrame, expected_kept: int, skip: bool = Fa
         message = (
             f"Post-QC cell count is {len(kept)}, expected {expected_kept} relative to "
             "data/shape/cell_clusters.csv; regenerated mask label IDs shifted. "
-            "Pass --skip-qc-check to override with a warning."
+            "Pass --skip-qc-check (or QC_FLAGS=--skip-qc-check when running via Make) "
+            "to override with a warning."
         )
         if skip:
             warnings.warn(message, RuntimeWarning, stacklevel=2)

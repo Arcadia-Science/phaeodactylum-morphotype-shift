@@ -621,7 +621,7 @@ def save(
             for ax, orig in zip(fig.axes, orig_ax_faces, strict=True):
                 ax.set_facecolor(face if orig[3] == 0 else orig)
 
-        p = stem.with_suffix(f".{ext}")
+        p = stem.with_name(f"{stem.name}.{ext}")
         fig.savefig(
             p,
             dpi=png_dpi if ext == "png" else 72,

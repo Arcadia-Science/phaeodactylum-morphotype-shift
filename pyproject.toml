@@ -26,6 +26,7 @@ dependencies = [
 # constraint so cellpose==4.0.6 and torch==2.9.0 (matching the reference segmentation) resolve cleanly.
 segmentation = [
     "notebook-pub-contents @ git+https://github.com/Arcadia-Science/cloud-scaled-cell-phenotyping@773f2684eaf1a3b709ac256a6074af0969d539a2",
+    "arcadia-microscopy-tools==0.5.0",
     "cellpose==4.0.6",
     "torch==2.9.0",
 ]
