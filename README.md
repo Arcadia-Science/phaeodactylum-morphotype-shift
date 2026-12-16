@@ -116,19 +116,18 @@ Running `make analysis` on the committed tables in `data/` prints and writes the
 - **Chloroplast Cy5 intensity (`scripts/03_quantify_chloroplast_cy5.py --from-table`, Figure 2):** *n* = 131 chloroplasts on F/2 (median 1.00) vs. *n* = 79 on supplemented F/2 (median 0.78); two-sided Mann–Whitney *U* = 7,882, *p* = 2.21e-10.
 - **Post-QC single-cell morphometry (`scripts/05_cluster_cell_shapes.py --from-table`, Figures 3–4):** 424 post-QC cells (from 436 pre-QC masks) — 264 on F/2 (`182` oval-like, `57` fusiform-like, `25` triradiate) and 160 on supplemented F/2 (`31` oval-like, `70` fusiform-like, `59` triradiate).
 - **Hand-counted morphotypes (`scripts/06_summarize_hand_counts.py`, Table 1 and Figure 3D):** 537 cells — 362 on F/2 (`162` oval, `140` fusiform, `60` triradiate) and 175 on supplemented F/2 (`14` oval, `76` fusiform, `85` triradiate); table written to `results/table1_hand_counts.csv` and chi-square test printed to stdout (`χ² = 94.0, df = 2, p = 3.9e-21`).
-- **Raw-image reference totals:** running strict `make recompute` against matching Modal cloud-GPU reference masks in `results/masks/` reproduces `data/shape/cell_clusters.csv` (`436` pre-QC masks: `275` on F/2, `161` on supplemented F/2) and `424` post-QC cells (`264` on F/2, `160` on supplemented F/2, matching the `--from-table` morphotype counts above), plus 192 spot-assay ROIs (`results/spot_assay_cy5_quantification.csv`) and 210 chloroplasts (`results/chloroplast_cy5_intensity.csv`). Local re-segmentation runs (`make all QC_FLAGS=--skip-qc-check`, or `make segment && make recompute QC_FLAGS=--skip-qc-check` on CPU with `use_gpu=False` or `--gpu`) require `QC_FLAGS=--skip-qc-check` when mask boundaries or label IDs shift relative to the Modal reference, and should produce closely similar counts and the same directional shift from oval-like toward fusiform-like and triradiate cells.
+- **Raw-image reference totals:** running `make data && make masks && make recompute` (with no `QC_FLAGS`) downloads the raw images and archived Modal cloud-GPU reference masks from `S-BIAD4366` into `data/raw/` and `results/masks/` and strictly reproduces `data/shape/cell_clusters.csv` (`436` pre-QC masks: `275` on F/2, `161` on supplemented F/2) and `424` post-QC cells (`264` on F/2, `160` on supplemented F/2, matching the `--from-table` morphotype counts above), plus 192 spot-assay ROIs (`results/spot_assay_cy5_quantification.csv`), 210 chloroplasts (`results/chloroplast_cy5_intensity.csv`), and all figures. Local re-segmentation runs (`make all QC_FLAGS=--skip-qc-check`, or `make segment && make recompute QC_FLAGS=--skip-qc-check` on CPU with `use_gpu=False` or `--gpu`) require `QC_FLAGS=--skip-qc-check` when mask boundaries or label IDs shift relative to the Modal reference, and should produce closely similar counts and the same directional shift from oval-like toward fusiform-like and triradiate cells.
 
 ### Re-running from raw image files
 
-Large raw ND2 and TIFF image files aren't tracked in git (`data/raw/` is gitignored). Download the full raw dataset into `data/raw/` from the BioImage Archive ([S-BIAD4366](https://www.ebi.ac.uk/biostudies/studies/S-BIAD4366), containing both the ND2s and the Day-8 spot-assay Azure 600 RGB/Cy5 TIFFs), or fetch only the ND2 files and first-draft `.npy` masks (`data/original_masks/`) from internal Arcadia S3:
+Large raw ND2 and TIFF image files aren't tracked in git (`data/raw/` is gitignored). Download the full raw dataset into `data/raw/` from the BioImage Archive ([S-BIAD4366](https://www.ebi.ac.uk/biostudies/studies/S-BIAD4366), containing both the ND2s and the Day-8 spot-assay Azure 600 RGB/Cy5 TIFFs) and optionally the archived Modal cloud-GPU reference label TIFFs into `results/masks/`, or fetch only the ND2 files and first-draft `.npy` masks (`data/original_masks/`) from internal Arcadia S3:
 
 ```bash
 # Full raw dataset from the BioImage Archive (S-BIAD4366, default: ND2s + spot-assay TIFFs):
 make data
 
-# Or download the 9 archived processed label TIFFs from S-BIAD4366 into results/masks/
-# (note: the .tif files currently hosted on S-BIAD4366 do not yet match the Modal reference masks until re-uploaded):
-make masks  # runs: python scripts/01_download_raw_data.py --source bia-masks
+# Download the 9 archived Modal cloud-GPU reference label TIFFs from S-BIAD4366 into results/masks/:
+make masks  # runs: python scripts/01_download_raw_data.py --source bia-masks (or pass --masks with --source bia)
 
 # Or ND2s and first-draft .npy masks only from internal Arcadia S3
 # (requires AWS credentials plus PHAEO_S3_SESSION and PHAEO_S3_ORIGINAL_RESULTS):
@@ -137,7 +136,14 @@ PHAEO_S3_ORIGINAL_RESULTS=s3://<bucket>/<results-prefix> \
 python scripts/01_download_raw_data.py --source s3
 ```
 
-With the raw files in `data/raw/` (or in a directory passed on the command line or via `PHAEO_RAW_DIR` / `PHAEO_TIFF_DIR`), run local segmentation and recompute all tables and figures into `results/` and `figures/`. Note that `make segment` (and `make all`) requires the `[segmentation]` extra (`pip install -r requirements-segmentation.lock`, see **Installation and setup** above); without it, `scripts/04_segment_brightfield_cells.py` fails with `ModuleNotFoundError`. Because `make segment` runs locally (`use_gpu=False` on CPU by default, or pass `--gpu` for CUDA/MPS) rather than on the Modal cloud GPUs used for the reference segmentation, regenerated Cellpose-SAM masks and `cell_id` labels can shift slightly relative to `data/shape/cell_clusters.csv`. Plain `make all` or `make segment && make recompute` therefore hits a `RuntimeError` in `scripts/05_cluster_cell_shapes.py`, so local re-segmentation runs need `QC_FLAGS=--skip-qc-check`:
+To reproduce the exact `436` pre-QC / `424` post-QC counts, tables, and figures from the raw images without re-running Cellpose locally (and without installing the `[segmentation]` extra), download the raw images and archived Modal cloud-GPU reference masks from `S-BIAD4366` and run strict `make recompute` with no `QC_FLAGS`:
+
+```bash
+# Strict reproduction using raw images and archived Modal cloud-GPU reference masks from S-BIAD4366:
+make data && make masks && make recompute
+```
+
+If you want to re-run Cellpose-SAM locally on CPU (`use_gpu=False` by default) or GPU (`--gpu`) instead of downloading the archived masks, install the `[segmentation]` extra (`pip install -r requirements-segmentation.lock`, see **Installation and setup** above; without it, `scripts/04_segment_brightfield_cells.py` fails with `ModuleNotFoundError`). Because local execution can shift Cellpose-SAM mask boundaries and `cell_id` labels slightly relative to the Modal cloud-GPU reference in `data/shape/cell_clusters.csv`, plain `make all` or `make segment && make recompute` raises a `RuntimeError` in `scripts/05_cluster_cell_shapes.py`. Local re-segmentation runs therefore require `QC_FLAGS=--skip-qc-check`:
 
 ```bash
 # End-to-end from download through local re-segmentation and figure regeneration (requires [segmentation]):
@@ -147,10 +153,10 @@ make all QC_FLAGS=--skip-qc-check
 make segment && make recompute QC_FLAGS=--skip-qc-check
 ```
 
-`Makefile` leaves `QC_FLAGS ?=` empty so strict `make recompute` stays available as the verification command when `results/masks/` already contains masks matching the Modal reference:
+`Makefile` leaves `QC_FLAGS ?=` empty so strict `make recompute` stays available as the verification command whenever `results/masks/` holds masks matching the Modal reference:
 
 ```bash
-# Strict verification against matching reference masks in results/masks/:
+# Strict verification against archived or matching Modal reference masks in results/masks/:
 make recompute
 ```
 
@@ -169,7 +175,7 @@ Individual raw-image steps write to `results/` and `figures/`:
 All raw and processed imaging datasets underlying the pub are available in the **BioImage Archive** under accession [S-BIAD4366](https://www.ebi.ac.uk/biostudies/studies/S-BIAD4366) (DOI: [10.6019/S-BIAD4366](https://doi.org/10.6019/S-BIAD4366)), organized into three study components:
 
 1. **`spot_assay_plates_azure600`:** Eight Day-8 true-color RGB plate photographs (archived for visual reference only; unquantified), eight quantified 16-bit Cy5 chlorophyll fluorescence plate scans, and `spot_assay_cy5_quantification.csv` (three plates each for F/2 and Marine Broth 2216; two plates for supplemented F/2 because `fpy429p3cy5.tif` is a shifted duplicate scan of plate 1 and is excluded).
-2. **`brightfield_morphology_time_series`:** Nine 10-frame brightfield ND2 time series (`2304 × 2304` px, `0.1625 μm/px`; four fields on F/2 and five on supplemented F/2), processed label TIFFs and overlays in `processed/`, `cell_clusters.csv`, `hand_counts.csv`, and `three_armed_review.csv`. `scripts/01_download_raw_data.py` downloads the nine raw `.nd2` files from BIA by default, or downloads the nine `processed/*.tif` label TIFFs into `results/masks/` with `--source bia-masks` (or `make masks`; pass `--masks` with `--source bia` to fetch both, while the first-draft `.npy` masks in `data/original_masks/` are fetched only with `--source s3`). Note that the `.tif` files currently hosted under `processed/` on `S-BIAD4366` do not yet match the Modal cloud-GPU reference masks summarized in `data/shape/cell_clusters.csv` until re-uploaded.
+2. **`brightfield_morphology_time_series`:** Nine 10-frame brightfield ND2 time series (`2304 × 2304` px, `0.1625 μm/px`; four fields on F/2 and five on supplemented F/2), processed label TIFFs and overlays in `processed/`, `cell_clusters.csv`, `hand_counts.csv`, and `three_armed_review.csv`. `scripts/01_download_raw_data.py` downloads the nine raw `.nd2` files from BIA by default, or downloads the nine `processed/*.tif` label TIFFs into `results/masks/` with `--source bia-masks` (or `make masks`; pass `--masks` with `--source bia` to fetch both, while the first-draft `.npy` masks in `data/original_masks/` are fetched only with `--source s3`). The nine `processed/*.tif` files hosted on `S-BIAD4366` are the archived Modal cloud-GPU reference masks summarized in `data/shape/cell_clusters.csv`, so downloading them with `make masks` (or `--masks`) allows strict `make recompute` to reproduce the exact `436` pre-QC and `424` post-QC counts and figures.
 3. **`chlorophyll_cy5_two_channel_snapshots`:** Eight two-channel (Cy5 chlorophyll autofluorescence and monochrome brightfield) ND2 snapshots (`2304 × 2304` px, `0.1625 μm/px`; four fields per medium) and the Cy5-segmented chloroplast intensity table (*n* = 210 segmented chloroplasts; committed here as `data/chloroplast_cy5_intensity.csv`).
 
 The BioImage Archive replaces `+` with `_plus_` in filenames (for example, `105518_F2_plus_Peptone_YeastExtract_SW_001.nd2`); `phaeo_pleo.config.resolve_raw_path` resolves both naming conventions automatically.
