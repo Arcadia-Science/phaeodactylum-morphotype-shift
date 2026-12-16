@@ -116,7 +116,7 @@ Running `make analysis` on the committed tables in `data/` prints and writes the
 - **Chloroplast Cy5 intensity (`scripts/03_quantify_chloroplast_cy5.py --from-table`, Figure 2):** *n* = 131 chloroplasts on F/2 (median 1.00) vs. *n* = 79 on supplemented F/2 (median 0.78); two-sided Mann–Whitney *U* = 7,882, *p* = 2.21e-10.
 - **Post-QC single-cell morphometry (`scripts/05_cluster_cell_shapes.py --from-table`, Figures 3–4):** 424 post-QC cells (from 436 pre-QC masks) — 264 on F/2 (`182` oval-like, `57` fusiform-like, `25` triradiate) and 160 on supplemented F/2 (`31` oval-like, `70` fusiform-like, `59` triradiate).
 - **Hand-counted morphotypes (`scripts/06_summarize_hand_counts.py`, Table 1 and Figure 3D):** 537 cells — 362 on F/2 (`162` oval, `140` fusiform, `60` triradiate) and 175 on supplemented F/2 (`14` oval, `76` fusiform, `85` triradiate); table written to `results/table1_hand_counts.csv` and chi-square test printed to stdout (`χ² = 94.0, df = 2, p = 3.9e-21`).
-- **Raw-image `make recompute` reference totals:** the Modal cloud-GPU reference segmentation (`data/shape/cell_clusters.csv`) yields `436` pre-QC masks (`275` on F/2, `161` on supplemented F/2) and `424` post-QC cells (`264` on F/2, `160` on supplemented F/2, matching the `--from-table` morphotype counts above), plus 192 spot-assay ROIs (`results/spot_assay_cy5_quantification.csv`) and 210 chloroplasts (`results/chloroplast_cy5_intensity.csv`). Local re-segmentation runs (`make segment` on CPU with `use_gpu=False`, or `--gpu`) using `QC_FLAGS=--skip-qc-check` should produce closely similar counts and the same directional shift from oval-like toward fusiform-like and triradiate cells when Cellpose-SAM mask boundaries or label IDs vary slightly relative to the Modal reference.
+- **Raw-image reference totals:** running strict `make recompute` against matching Modal cloud-GPU reference masks in `results/masks/` reproduces `data/shape/cell_clusters.csv` (`436` pre-QC masks: `275` on F/2, `161` on supplemented F/2) and `424` post-QC cells (`264` on F/2, `160` on supplemented F/2, matching the `--from-table` morphotype counts above), plus 192 spot-assay ROIs (`results/spot_assay_cy5_quantification.csv`) and 210 chloroplasts (`results/chloroplast_cy5_intensity.csv`). Local re-segmentation runs (`make all QC_FLAGS=--skip-qc-check`, or `make segment && make recompute QC_FLAGS=--skip-qc-check` on CPU with `use_gpu=False` or `--gpu`) require `QC_FLAGS=--skip-qc-check` when mask boundaries or label IDs shift relative to the Modal reference, and should produce closely similar counts and the same directional shift from oval-like toward fusiform-like and triradiate cells.
 
 ### Re-running from raw image files
 
@@ -137,24 +137,21 @@ PHAEO_S3_ORIGINAL_RESULTS=s3://<bucket>/<results-prefix> \
 python scripts/01_download_raw_data.py --source s3
 ```
 
-With the raw files in `data/raw/` (or in a directory passed on the command line or via `PHAEO_RAW_DIR` / `PHAEO_TIFF_DIR`), run local segmentation and recompute all tables and figures into `results/` and `figures/`. Note that `make segment` (and `make all`) requires the `[segmentation]` extra (`pip install -r requirements-segmentation.lock`, see **Installation and setup** above); without it, `scripts/04_segment_brightfield_cells.py` fails with `ModuleNotFoundError`. Because `make segment` provides a local CPU fallback (`use_gpu=False`, or pass `--gpu` for CUDA/MPS) rather than the Modal cloud-GPU environment used for the reference segmentation, regenerated Cellpose-SAM masks and label IDs can differ slightly from `data/shape/cell_clusters.csv`, so `scripts/05_cluster_cell_shapes.py` raises a `RuntimeError` unless you pass `QC_FLAGS=--skip-qc-check`:
+With the raw files in `data/raw/` (or in a directory passed on the command line or via `PHAEO_RAW_DIR` / `PHAEO_TIFF_DIR`), run local segmentation and recompute all tables and figures into `results/` and `figures/`. Note that `make segment` (and `make all`) requires the `[segmentation]` extra (`pip install -r requirements-segmentation.lock`, see **Installation and setup** above); without it, `scripts/04_segment_brightfield_cells.py` fails with `ModuleNotFoundError`. Because `make segment` runs locally (`use_gpu=False` on CPU by default, or pass `--gpu` for CUDA/MPS) rather than on the Modal cloud GPUs used for the reference segmentation, regenerated Cellpose-SAM masks and `cell_id` labels can shift slightly relative to `data/shape/cell_clusters.csv`. Plain `make all` or `make segment && make recompute` therefore hits a `RuntimeError` in `scripts/05_cluster_cell_shapes.py`, so local re-segmentation runs need `QC_FLAGS=--skip-qc-check`:
 
 ```bash
-# Re-segment the nine brightfield ND2 fields locally with Cellpose-SAM into results/masks/ (requires [segmentation]):
-make segment
+# End-to-end from download through local re-segmentation and figure regeneration (requires [segmentation]):
+make all QC_FLAGS=--skip-qc-check
 
-# Re-quantify spot assays, chloroplasts, shape clusters, hand counts, and all figures from results/:
-make recompute
-# When re-segmenting locally (CPU or GPU) or off-platform:
-make recompute QC_FLAGS=--skip-qc-check
+# Or run local segmentation and recomputation separately once raw files are in data/raw/:
+make segment && make recompute QC_FLAGS=--skip-qc-check
 ```
 
-Or run the entire end-to-end pipeline from download through `make recompute` (also requires `[segmentation]`):
+`Makefile` leaves `QC_FLAGS ?=` empty so strict `make recompute` stays available as the verification command when `results/masks/` already contains masks matching the Modal reference:
 
 ```bash
-make all  # runs: data, segment, recompute
-# When re-segmenting locally (CPU or GPU) or off-platform:
-make all QC_FLAGS=--skip-qc-check
+# Strict verification against matching reference masks in results/masks/:
+make recompute
 ```
 
 Passing `QC_FLAGS=--skip-qc-check` allows the pipeline to finish with a `RuntimeWarning` and switches `scripts/05_cluster_cell_shapes.py` to geometric `(centroid_y, centroid_x, area_px)` matching (`<= 15` px centroid distance and `<= 35%` area difference, using `phaeo_pleo/labels.py`) for the 22 curated QC overrides (`EXCLUDE` / `FORCE_TRIRADIATE`), avoiding brittle `cell_id` shifts if re-segmented locally or off-platform (while minor mask-boundary differences can still affect edge and size filtering slightly).
