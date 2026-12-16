@@ -1,14 +1,3 @@
-# packages installed in editable mode
-envs/src/**
-
-# Snakemake-related folders and files
-.snakemake/
-/input/
-/output/
-/demo/output/
-/demo/input/
-/logs
-
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -79,9 +68,7 @@ venv/
 # written by setuptools_scm
 **/_version.py
 
-# Nextflow related folders and files
-.nextflow*
-work/
+# Raw data and generated outputs
 data/raw
 data/original_masks/
 figures/
