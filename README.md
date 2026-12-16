@@ -1,7 +1,6 @@
 # 2026-phaeo-pleo
 
 [![Arcadia Pub](https://img.shields.io/badge/Arcadia-Pub-596F74.svg)](https://doi.org/10.82153/vm8k-0x77)
-[![run with conda](https://img.shields.io/badge/run%20with-conda-3EB049?labelColor=000000&logo=anaconda)](https://docs.conda.io/projects/miniconda/en/latest/)
 
 ## Purpose
 
@@ -14,24 +13,18 @@ The codebase covers two experiments:
 
 ## Installation and setup
 
-This repository uses conda (or `pip` with `requirements.lock`) to manage environments and requires Python 3.12 and arcadia-pycolor (v0.8.0+). After installing [miniconda](https://docs.conda.io/projects/miniconda/en/latest/) and [mamba](https://mamba.readthedocs.io/en/latest/), create the environment (which installs the pinned `requirements.lock` dependencies) and install the local `phaeo_pleo` package from the repository root:
+This repository requires Python 3.12 and `arcadia-pycolor` (v0.8.0+). Create a Python 3.12 virtual environment, install the universal pinned dependencies from `requirements.lock` (compiled from `pyproject.toml` with `uv pip compile --universal`), and install the local `phaeo_pleo` package from the repository root:
 
 ```bash
 git clone https://github.com/Arcadia-Science/2026-phaeo-pleo.git
 cd 2026-phaeo-pleo
-mamba env create -n phaeo-pleo --file envs/dev.yml
-conda activate phaeo-pleo
-pip install --no-deps -e .
-```
-
-Alternatively, in any Python 3.12 environment, install the universal pins directly from `requirements.lock` (compiled from `pyproject.toml` with `uv pip compile --universal`):
-
-```bash
+python3.12 -m venv venv
+source venv/bin/activate
 pip install -r requirements.lock
 pip install --no-deps -e .
 ```
 
-The reference segmentation summarized in `data/shape/cell_clusters.csv` was generated with Cellpose-SAM v4.0.6 on **Modal cloud GPUs** using the [Kraemer and Lane (2026)](https://doi.org/10.57844/arcadia-tb5a-ft98) pipeline (`cloud-scaled-cell-phenotyping`, software DOI [10.5281/zenodo.23547346](https://doi.org/10.5281/zenodo.23547346)). Re-running Cellpose-SAM segmentation locally from raw ND2 files (`scripts/04_segment_brightfield_cells.py`, which defaults to CPU with `use_gpu=False` in `make segment` or accepts `--gpu`) requires the `segmentation` extra (`cloud-scaled-cell-phenotyping@773f2684eaf1a3b709ac256a6074af0969d539a2`, `cellpose==4.0.6`, and `torch==2.9.0`, bringing `analysis.segment` and `arcadia-microscopy-tools`). `requirements-segmentation.lock` is compiled with `--universal` and constrained against `requirements.lock` so shared core packages keep identical versions; install it into the same `phaeo-pleo` environment (or a separate Python 3.12 environment):
+The reference segmentation summarized in `data/shape/cell_clusters.csv` was generated with Cellpose-SAM v4.0.6 on **Modal cloud GPUs** using the [Kraemer and Lane (2026)](https://doi.org/10.57844/arcadia-tb5a-ft98) pipeline (`cloud-scaled-cell-phenotyping`, software DOI [10.5281/zenodo.23547346](https://doi.org/10.5281/zenodo.23547346)). Re-running Cellpose-SAM segmentation locally from raw ND2 files (`scripts/04_segment_brightfield_cells.py`, which defaults to CPU with `use_gpu=False` in `make segment` or accepts `--gpu`) requires the `segmentation` extra (`cloud-scaled-cell-phenotyping@773f2684eaf1a3b709ac256a6074af0969d539a2`, `cellpose==4.0.6`, and `torch==2.9.0`, bringing `analysis.segment` and `arcadia-microscopy-tools`). `requirements-segmentation.lock` is compiled with `--universal` and constrained against `requirements.lock` so shared core packages keep identical versions; install it into the same virtual environment (or a separate Python 3.12 environment):
 
 ```bash
 pip install -r requirements-segmentation.lock
@@ -63,8 +56,6 @@ Figure styling (`phaeo_pleo/pubfig.py` via `arcadia-pycolor`) expects **Atkinson
 │   ├── hand_counts.csv                    # Manual field tallies of 537 cells (Table 1, Figure 3D)
 │   ├── spot_assay_cy5_quantification.csv  # Colony Cy5 intensity across 192 spots (Figure 1B)
 │   └── three_armed_review.csv             # Visual curation leaving 424 single cells (Figures 3, 4)
-├── envs/
-│   └── dev.yml                            # Conda environment specification
 ├── phaeo_pleo/                            # Shared configuration, shape metrics, labels, and styling
 ├── scripts/
 │   ├── 01_download_raw_data.py            # Download raw TIFFs/ND2s or reference masks from BIA/S3

@@ -14,10 +14,6 @@ format:
 test:
 	python -m unittest discover -s tests
 
-.PHONY: pre-commit
-pre-commit:
-	pre-commit run --all-files
-
 .PHONY: data
 data:
 	python scripts/01_download_raw_data.py
