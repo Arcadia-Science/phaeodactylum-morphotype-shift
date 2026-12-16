@@ -15,10 +15,10 @@ BIA_STUDY_URL = f"https://www.ebi.ac.uk/biostudies/studies/{BIA_ACCESSION}"
 BIA_FILES_URL = f"https://www.ebi.ac.uk/biostudies/files/{BIA_ACCESSION}"
 
 # Raw ND2 files for the 7 May 2024 imaging session (Nikon Ti2-E with CSU-W1 SoRa).
-S3_SESSION = "s3://arcadia-microscopy-data/Hina/Cameron/20240507_Ptricorn_Pleo"
+S3_SESSION = os.environ.get("PHAEO_S3_SESSION")
 # Masks from the segmentation run reported in the first draft of the pub, kept so the
 # cell-by-cell review can be carried over to a new segmentation by mask overlap.
-S3_ORIGINAL_RESULTS = "s3://arcadia-microscopy-data/Hina/Cameron/20240507_Ptricorn_Pleo_results"
+S3_ORIGINAL_RESULTS = os.environ.get("PHAEO_S3_ORIGINAL_RESULTS")
 
 MEDIA = ["F/2", "F/2 + peptone + yeast extract"]
 
@@ -125,7 +125,8 @@ def resolve_raw_path(filename: str, raw_dir: Path = RAW) -> Path:
 
 def medium_of(field: str) -> str:
     canonical = field.replace("_plus_", "+")
-    for medium, names in {**FIELDS, **CY5_FIELDS}.items():
-        if canonical in names:
-            return medium
+    for mapping in (FIELDS, CY5_FIELDS):
+        for medium, names in mapping.items():
+            if canonical in names:
+                return medium
     raise KeyError(field)

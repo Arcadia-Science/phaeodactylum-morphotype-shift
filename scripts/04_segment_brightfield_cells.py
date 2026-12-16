@@ -43,6 +43,12 @@ def main() -> None:
     for names in FIELDS.values():
         for name in names:
             nd2_path = resolve_raw_path(f"{name}.nd2", args.raw_dir)
+            if not nd2_path.exists():
+                raise FileNotFoundError(
+                    f"Missing brightfield ND2 file {name}.nd2 in {args.raw_dir}. "
+                    "Download the BioImage Archive files with scripts/01_download_raw_data.py "
+                    "or pass the folder path to scripts/04_segment_brightfield_cells.py."
+                )
             result = segment_plane(load_first_brightfield_plane(nd2_path), config)
             tifffile.imwrite(out / f"{name}.tif", result.mask, compression="zlib")
             Image.fromarray(result.overlay).save(out / f"{name}_overlay.jpg", quality=85)
