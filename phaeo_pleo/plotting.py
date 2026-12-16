@@ -11,9 +11,9 @@ from matplotlib.figure import Figure
 from phaeo_pleo import pubfig as pf
 
 
-def setup_style() -> None:
+def setup_style(font_dirpath: str | None = None) -> None:
     """Load Arcadia colors, fonts, and pub-figure print styles."""
-    pf.setup(screen_dpi=72)
+    pf.setup(screen_dpi=72, font_dirpath=font_dirpath)
 
 
 def save_figure(
@@ -22,9 +22,10 @@ def save_figure(
     png_background: str = "white",
 ) -> list[Path]:
     """Save transparent SVG and PDF plus a 300 DPI PNG on a readable background."""
+    stem = path.with_suffix("") if path.suffix.lower() in {".png", ".svg", ".pdf"} else path
     out = pf.save(
         fig,
-        path.with_suffix(""),
+        stem,
         background="transparent",
         png_background=png_background,
         formats=("svg", "pdf", "png"),

@@ -28,21 +28,25 @@ jobs:
           pip install --no-deps -e .
 
       - name: Reproduce analysis and figures
+        shell: bash
         run: |
           make analysis | tee analysis.log
           make figures
 
       - name: Verify expected outputs
+        shell: bash
         run: |
           test -s results/cell_clusters_postQC.csv
           test -s results/table1_hand_counts.csv
           for fig in fig1_spot_assays fig2_chloroplast_cy5 fig3_shape_clusters fig4_cell_dimensions; do
             test -s "figures/${fig}.png"
             test -s "figures/${fig}.svg"
+            test -s "figures/${fig}.pdf"
           done
           grep -F "two-sided Mann-Whitney U = 7882, p = 2.21e-10" analysis.log
           grep -F "kept 424 of 436 cells" analysis.log
           grep -F "chi-square = 94.0, df = 2, p = 3.9e-21" analysis.log
+          python -m unittest discover -s tests
           python -c "
           import pandas as pd
           expected = pd.read_csv('data/shape/cell_clusters_postQC.csv').sort_values(['file', 'cell_id']).reset_index(drop=True)

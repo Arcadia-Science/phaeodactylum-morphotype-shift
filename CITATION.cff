@@ -1,0 +1,40 @@
+cff-version: 1.2.0
+message: If you use this software, please cite the associated publication.
+title: Peptone and yeast extract shift morphotype balance in Phaeodactylum tricornutum
+type: software
+license: MIT
+repository-code: https://github.com/Arcadia-Science/2026-phaeo-pleo
+# Add the Zenodo software DOI field once minted on release.
+identifiers:
+- type: doi
+  value: 10.6019/S-BIAD4366
+  description: Associated BioImage Archive dataset (S-BIAD4366)
+authors:
+- family-names: MacQuarrie
+  given-names: Cameron Dale
+  affiliation: Arcadia Science
+  orcid: https://orcid.org/0000-0001-9504-6375
+- family-names: Bigge
+  given-names: Brae M.
+  affiliation: Arcadia Science
+- family-names: Mets
+  given-names: David G.
+  affiliation: Arcadia Science
+  orcid: https://orcid.org/0000-0002-0803-0912
+preferred-citation:
+  title: Peptone and yeast extract shift morphotype balance in Phaeodactylum tricornutum
+  type: article
+  doi: 10.82153/vm8k-0x77
+  authors:
+  - family-names: MacQuarrie
+    given-names: Cameron Dale
+    affiliation: Arcadia Science
+    orcid: https://orcid.org/0000-0001-9504-6375
+  - family-names: Bigge
+    given-names: Brae M.
+    affiliation: Arcadia Science
+  - family-names: Mets
+    given-names: David G.
+    affiliation: Arcadia Science
+    orcid: https://orcid.org/0000-0002-0803-0912
+  year: 2026

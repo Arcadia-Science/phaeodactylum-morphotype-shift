@@ -19,8 +19,8 @@ import pandas as pd
 
 from phaeo_pleo.config import DATA
 
-# (file, cell_id) pairs below index the reference Cellpose-SAM v4.0.6 CPU
-# segmentation summarized in data/shape/cell_clusters.csv.
+# (file, cell_id) pairs below index the reference Cellpose-SAM v4.0.6 Modal
+# cloud-GPU segmentation summarized in data/shape/cell_clusters.csv.
 EXCLUDE = {
     ("105518_F2_SW_001", 12),
     ("105518_F2_SW_001", 18),
@@ -197,7 +197,7 @@ def filter_kept(cells: pd.DataFrame, match_by_geometry: bool = False) -> pd.Data
 
 
 def _shape_dir(source_dir: Path) -> Path:
-    return source_dir / "shape" if source_dir == DATA else source_dir
+    return source_dir / "shape" if source_dir.resolve() == DATA.resolve() else source_dir
 
 
 def load_kept(source_dir: Path = DATA) -> pd.DataFrame:

@@ -2,12 +2,17 @@ QC_FLAGS ?=
 
 .PHONY: lint
 lint:
-	ruff check --exit-zero .
+	ruff check .
+	ruff format --check .
 
 .PHONY: format
 format:
 	ruff check --fix .
 	ruff format .
+
+.PHONY: test
+test:
+	python -m unittest discover -s tests
 
 .PHONY: pre-commit
 pre-commit:
@@ -16,6 +21,10 @@ pre-commit:
 .PHONY: data
 data:
 	python scripts/01_download_raw_data.py
+
+.PHONY: masks
+masks:
+	python scripts/01_download_raw_data.py --source bia-masks
 
 .PHONY: segment
 segment:
@@ -47,4 +56,7 @@ recompute:
 	python scripts/plotting/plot_supp1_spot_rois.py --from-results
 
 .PHONY: all
-all: data segment recompute
+all:
+	$(MAKE) data
+	$(MAKE) segment
+	$(MAKE) recompute QC_FLAGS="$(QC_FLAGS)"
