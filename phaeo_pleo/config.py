@@ -14,7 +14,7 @@ BIA_ACCESSION = os.environ.get("PHAEO_BIA_ACCESSION", "S-BIAD4366")
 BIA_STUDY_URL = f"https://www.ebi.ac.uk/biostudies/studies/{BIA_ACCESSION}"
 BIA_FILES_URL = f"https://www.ebi.ac.uk/biostudies/files/{BIA_ACCESSION}"
 
-# Raw ND2 files for the 7 May 2024 imaging session (Nikon Ti2-E with CSU-W1 SoRa).
+# Raw ND2 files for the brightfield and Cy5 imaging session (Nikon Ti2-E with CSU-W1 SoRa).
 S3_SESSION = os.environ.get("PHAEO_S3_SESSION")
 # Masks from the segmentation run reported in the first draft of the pub, kept so the
 # cell-by-cell review can be carried over to a new segmentation by mask overlap.
