@@ -1,4 +1,4 @@
-# 2026-phaeo-pleo
+# phaeodactylum-morphotype-shift
 
 [![Arcadia Pub](https://img.shields.io/badge/Arcadia-Pub-596F74.svg)](https://doi.org/10.82153/vm8k-0x77)
 
@@ -16,8 +16,8 @@ The codebase covers two experiments:
 This repository requires Python 3.12 and `arcadia-pycolor` (v0.8.0+). Create a Python 3.12 virtual environment, install the universal pinned dependencies from `requirements.lock` (compiled from `pyproject.toml` with `uv pip compile --universal`), and install the local `phaeo_pleo` package from the repository root:
 
 ```bash
-git clone https://github.com/Arcadia-Science/2026-phaeo-pleo.git
-cd 2026-phaeo-pleo
+git clone https://github.com/Arcadia-Science/phaeodactylum-morphotype-shift.git
+cd phaeodactylum-morphotype-shift
 python3.12 -m venv venv
 source venv/bin/activate
 pip install -r requirements.lock
@@ -44,7 +44,7 @@ Figure styling (`phaeo_pleo/pubfig.py` via `arcadia-pycolor`) expects **Atkinson
 ## Repository structure
 
 ```text
-2026-phaeo-pleo/
+phaeodactylum-morphotype-shift/
 ├── data/
 │   ├── shape/
 │   │   ├── cell_clusters.csv              # 436 pre-QC Cellpose-SAM masks and raw k-means clusters

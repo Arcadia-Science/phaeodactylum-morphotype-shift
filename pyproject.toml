@@ -1,7 +1,7 @@
 [project]
 name = "phaeo-pleo"
 description = "Analysis for the Phaeodactylum tricornutum organic-supplement observation"
-version = "0.0.0"
+version = "1.0.0"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { file = "LICENSE" }
@@ -18,6 +18,11 @@ dependencies = [
     "scipy>=1.16,<1.19",
     "tifffile>=2026.1,<2027",
 ]
+
+[project.urls]
+Publication = "https://doi.org/10.82153/vm8k-0x77"
+Repository = "https://github.com/Arcadia-Science/phaeodactylum-morphotype-shift"
+"BioImage Archive" = "https://www.ebi.ac.uk/biostudies/studies/S-BIAD4366"
 
 [project.optional-dependencies]
 # Cellpose-SAM segmentation from Kraemer and Lane 2026 (https://doi.org/10.57844/arcadia-tb5a-ft98,
