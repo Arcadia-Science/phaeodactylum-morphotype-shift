@@ -2,8 +2,10 @@ cff-version: 1.2.0
 message: If you use this software, please cite the associated publication.
 title: Peptone and yeast extract shift morphotype balance in Phaeodactylum tricornutum
 type: software
+version: 1.0.0
+date-released: "2026-12-16"
 license: MIT
-repository-code: https://github.com/Arcadia-Science/2026-phaeo-pleo
+repository-code: https://github.com/Arcadia-Science/phaeodactylum-morphotype-shift
 # Add the Zenodo software DOI field once minted on release.
 identifiers:
 - type: doi
@@ -17,6 +19,7 @@ authors:
 - family-names: Bigge
   given-names: Brae M.
   affiliation: Arcadia Science
+  orcid: https://orcid.org/0000-0002-0907-4597
 - family-names: Mets
   given-names: David G.
   affiliation: Arcadia Science
@@ -33,6 +36,7 @@ preferred-citation:
   - family-names: Bigge
     given-names: Brae M.
     affiliation: Arcadia Science
+    orcid: https://orcid.org/0000-0002-0907-4597
   - family-names: Mets
     given-names: David G.
     affiliation: Arcadia Science
