@@ -1,27 +1,26 @@
 cff-version: 1.2.0
 message: If you use this software, please cite the associated publication.
 title: Peptone and yeast extract shift morphotype balance in Phaeodactylum tricornutum
-type: software
-version: 1.0.0
-date-released: "2026-12-16"
-license: MIT
-repository-code: https://github.com/Arcadia-Science/phaeodactylum-morphotype-shift
-# Add the Zenodo software DOI field once minted on release.
-identifiers:
-- type: doi
-  value: 10.6019/S-BIAD4366
-  description: Associated BioImage Archive dataset (S-BIAD4366)
+doi: 10.82153/vm8k-0x77
 authors:
-- family-names: MacQuarrie
-  given-names: Cameron Dale
+- family-names: Bell
+  given-names: Audrey
   affiliation: Arcadia Science
-  orcid: https://orcid.org/0000-0001-9504-6375
+  orcid: https://orcid.org/0009-0008-2270-1613
 - family-names: Bigge
-  given-names: Brae M.
+  given-names: Brae
   affiliation: Arcadia Science
   orcid: https://orcid.org/0000-0002-0907-4597
+- family-names: Greenough
+  given-names: Hayley
+  affiliation: Arcadia Science
+  orcid: https://orcid.org/0009-0000-1840-9881
+- family-names: MacQuarrie
+  given-names: Cameron
+  affiliation: Arcadia Science
+  orcid: https://orcid.org/0000-0001-9504-6375
 - family-names: Mets
-  given-names: David G.
+  given-names: David
   affiliation: Arcadia Science
   orcid: https://orcid.org/0000-0002-0803-0912
 preferred-citation:
@@ -29,16 +28,16 @@ preferred-citation:
   type: article
   doi: 10.82153/vm8k-0x77
   authors:
-  - family-names: MacQuarrie
-    given-names: Cameron Dale
-    affiliation: Arcadia Science
-    orcid: https://orcid.org/0000-0001-9504-6375
   - family-names: Bigge
-    given-names: Brae M.
+    given-names: Brae
     affiliation: Arcadia Science
     orcid: https://orcid.org/0000-0002-0907-4597
+  - family-names: MacQuarrie
+    given-names: Cameron
+    affiliation: Arcadia Science
+    orcid: https://orcid.org/0000-0001-9504-6375
   - family-names: Mets
-    given-names: David G.
+    given-names: David
     affiliation: Arcadia Science
     orcid: https://orcid.org/0000-0002-0803-0912
   year: 2026
